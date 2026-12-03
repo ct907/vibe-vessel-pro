@@ -70,6 +70,7 @@ import {
   Type,
   WholeWord,
   Music2,
+  GripVertical,
   KeyRound,
   Mic,
   Play,
@@ -81,7 +82,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ConfirmDeleteDialog } from "@/components/common/ConfirmDeleteDialog";
-import { sectionTintStyle, sectionHeaderStyle, SectionColorPicker, SECTION_COLOR_KEYS } from "@/components/section/SectionColorPicker";
+import { sectionTintStyle, SectionColorPicker, SECTION_COLOR_KEYS } from "@/components/section/SectionColorPicker";
 import { KeyChangeSticker } from "@/components/section/KeyChangeSticker";
 import { SectionToggleButton } from "@/components/section/SectionToggleButton";
 import { ChordActionRow } from "@/components/chord/ChordActionRow";
@@ -222,6 +223,24 @@ function LineRow({
   const [slashDialog, setSlashDialog] = useState(false);
   const [slashType, setSlashType] = useState<SectionType>("verse");
   const [slashCustomLabel, setSlashCustomLabel] = useState("");
+  const [slashMenu, setSlashMenu] = useState<{ query: string; index: number } | null>(null);
+  const slashItems = slashMenu
+    ? (() => {
+        const q = slashMenu.query.trim().toLowerCase();
+        const matches: { type: SectionType; label: string }[] = SECTION_TYPES.filter((t) => t !== "custom" && t.includes(q)).map((t) => ({ type: t, label: t }));
+        const exact = SECTION_TYPES.some((t) => t === q);
+        if (q && !exact) matches.push({ type: "custom", label: slashMenu.query.trim() });
+        if (!q) matches.push({ type: "custom", label: "" });
+        return matches;
+      })()
+    : [];
+  const commitSlash = (item: { type: SectionType; label: string }) => {
+    setSlashMenu(null);
+    const id = addSection(item.type, item.type === "custom" ? item.label || undefined : undefined, sectionId);
+    useUIStore.getState().setActiveSectionId(id);
+    const firstLineId = useSongStore.getState().sections.find((x) => x.id === id)?.lines[0]?.id;
+    if (firstLineId) focusLineAt(firstLineId, 0);
+  };
   const isMobile = useIsMobile();
   const sheetOpen = useUIStore((s) => s.focusedEditorOpen);
   const sheetTarget = useUIStore((s) => s.focusedEditorTarget);
@@ -580,7 +599,7 @@ function LineRow({
             noteLyricCaret(sectionId, line.id, e.currentTarget.selectionStart ?? 0);
             onTextFocus();
           }}
-          onBlur={onTextBlur}
+          onBlur={() => { setSlashMenu(null); onTextBlur(); }}
           onSelect={(e) => noteLyricCaret(sectionId, line.id, e.currentTarget.selectionStart ?? 0)}
           onChange={(e) => setLineText(sectionId, line.id, e.target.value)}
           onPaste={(e) => {
@@ -639,12 +658,31 @@ function LineRow({
             }
           }}
           onKeyDown={(e) => {
-            // "/" on an empty line opens the New Section dialog. Skip during IME.
+            if (slashMenu) {
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                const n = slashItems.length;
+                setSlashMenu({ ...slashMenu, index: (slashMenu.index + (e.key === "ArrowDown" ? 1 : n - 1)) % n });
+              } else if (e.key === "Enter" || e.key === "Tab") {
+                e.preventDefault();
+                const item = slashItems[Math.min(slashMenu.index, slashItems.length - 1)];
+                if (item) commitSlash(item);
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                setSlashMenu(null);
+              } else if (e.key === "Backspace") {
+                e.preventDefault();
+                setSlashMenu(slashMenu.query ? { query: slashMenu.query.slice(0, -1), index: 0 } : null);
+              } else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) {
+                e.preventDefault();
+                setSlashMenu({ query: slashMenu.query + e.key, index: 0 });
+              }
+              return;
+            }
+            // "/" on an empty line opens the section menu at the caret. Skip during IME.
             if (e.key === "/" && line.text === "" && !e.nativeEvent.isComposing) {
               e.preventDefault();
-              setSlashType("verse");
-              setSlashCustomLabel("");
-              setSlashDialog(true);
+              setSlashMenu({ query: "", index: 0 });
               return;
             }
             const ta = lyricInputRef.current;
@@ -724,6 +762,26 @@ function LineRow({
             isFocused && "pr-8",
           )}
         />
+        {slashMenu && (
+          <div
+            role="listbox"
+            aria-label="Add section"
+            className="absolute left-0 top-full z-30 mt-1 min-w-[12rem] rounded-lg border bg-popover p-1 text-popover-foreground shadow-md"
+          >
+            <div className="px-2 py-1 text-xs text-muted-foreground">/{slashMenu.query}</div>
+            {slashItems.map((item, i) => (
+              <div
+                key={item.type + item.label}
+                role="option"
+                aria-selected={i === slashMenu.index}
+                onMouseDown={(e) => { e.preventDefault(); commitSlash(item); }}
+                className={cn("cursor-pointer rounded-md px-2 py-1.5 text-sm capitalize", i === slashMenu.index && "bg-accent text-accent-foreground")}
+              >
+                {item.type === "custom" ? (item.label ? `Custom: “${item.label}”` : "Custom…") : item.label}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
       <div aria-hidden="true" style={{ height: 1, background: "var(--cocoa)" }} />
       </>)}
@@ -860,6 +918,7 @@ function SectionCard({
     updateSection,
     removeSection,
     duplicateSection,
+    reorderSection,
     toggleSectionCollapsed,
     upsertChordAt,
     setSectionComment,
@@ -1013,18 +1072,56 @@ function SectionCard({
     </>
   );
 
+  const isActiveSection = useUIStore((st) => st.activeSectionId === section.id) && total > 1;
+
   return (
     <div
       data-section-id={section.id}
+      data-active-section={isActiveSection ? "" : undefined}
       style={{ ...sectionTintStyle(section.color, 0.35), backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)" }}
-      className={cn("noise-texture-surface rounded-xl px-2 py-2 shadow-none border-0")}
+      className={cn("noise-texture-surface rounded-xl px-2 py-2 shadow-none border-0 data-[active-section]:ring-2 data-[active-section]:ring-[color:var(--active-section-ring)] data-[drop-target]:ring-2 data-[drop-target]:ring-[color:var(--primary)]")}
     >
       {/* Section header — Chords/Notes sit in its row on desktop, a second row on mobile */}
       <div
         className="px-3 rounded-xl select-none [-webkit-touch-callout:none] [-webkit-user-select:none]"
-        style={sectionHeaderStyle(section.color)}
       >
-      <div className="flex items-center gap-2 h-12">
+      <div className="flex items-center gap-1 h-12">
+        <button
+          type="button"
+          aria-label="Drag to reorder section"
+          title="Drag to reorder section"
+          className="inline-flex h-11 w-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-[color:var(--ink-soft)] active:cursor-grabbing"
+          onPointerDown={(e) => {
+            e.preventDefault();
+            const handle = e.currentTarget;
+            handle.setPointerCapture(e.pointerId);
+            let target: HTMLElement | null = null;
+            const mark = (el: HTMLElement | null) => {
+              target?.removeAttribute("data-drop-target");
+              target = el;
+              target?.setAttribute("data-drop-target", "");
+            };
+            const move = (ev: PointerEvent) => {
+              const hit = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>("[data-section-id]") ?? null;
+              mark(hit && hit.dataset.sectionId !== section.id ? hit : null);
+            };
+            const up = () => {
+              handle.removeEventListener("pointermove", move);
+              handle.removeEventListener("pointerup", up);
+              handle.removeEventListener("pointercancel", up);
+              const toId = (target as HTMLElement | null)?.dataset.sectionId;
+              mark(null);
+              if (!toId) return;
+              const to = useSongStore.getState().sections.findIndex((x) => x.id === toId);
+              if (to >= 0) reorderSection(section.id, to);
+            };
+            handle.addEventListener("pointermove", move);
+            handle.addEventListener("pointerup", up);
+            handle.addEventListener("pointercancel", up);
+          }}
+        >
+          <GripVertical className="h-4 w-4" />
+        </button>
         <button
           type="button"
           onClick={() => toggleSectionCollapsed(section.id)}
@@ -1044,7 +1141,6 @@ function SectionCard({
             textTransform: "uppercase",
           }}
         >
-          <Music2 className="h-3.5 w-3.5 shrink-0" />
           <span className="min-w-0 truncate">{displayName}</span>
           <ChevronDown
             className={cn("h-3.5 w-3.5 shrink-0 transition-transform", section.collapsed && "-rotate-90")}
@@ -1802,6 +1898,7 @@ export function LyricsTab({ sortMode = false, onSwitchTab, showOnboarding = true
 
   const handleLineTextFocus = (sectionId: string, lineId: string) => {
     setFocusedLineInfo({ sectionId, lineId });
+    useUIStore.getState().setActiveSectionId(sectionId);
     if (onboardingEnabled && lyricsStep === 1) setLyricsStep(2);
   };
   const handleLineTextBlur = () =>

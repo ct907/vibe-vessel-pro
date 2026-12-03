@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { nanoid } from "nanoid";
 import { toast } from "sonner";
-import { Plus } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, Pencil, Plus, Trash2, X } from "lucide-react";
+import { SECTION_COLOR_KEYS } from "@/components/section/SectionColorPicker";
 import { useTakesStore } from "@/store/takes";
 import { useSongStore, type SectionType } from "@/store/song";
 import { useUIStore } from "@/store/ui";
@@ -15,7 +16,7 @@ import { useIsDesktop } from "@/hooks/use-mobile";
 interface Props {
   /** When provided, recording completion routes here instead of the takes library (Arrange mode). */
   onRecordComplete?: (blobId: string, durationSec: number, mime: string) => void;
-  /** Called when Add Lyrics Section is used, so the parent can reveal its card-gated editor. */
+  /** Called when Add is used, so the parent can reveal its card-gated editor. */
   onEditorAction?: () => void;
   /** Called as a take starts, so the parent can reveal its recordings area. */
   onRecordStart?: () => void;
@@ -65,6 +66,14 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
   const [level, setLevel] = useState(0);
   const [elapsed, setElapsed] = useState(0);
   const [addSectionOpen, setAddSectionOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const inLyrics = useUIStore((s) => s.mode === "write");
+  const activeSectionId = useUIStore((s) => s.activeSectionId);
+  const sections = useSongStore((s) => s.sections);
+  const active = sections.find((x) => x.id === activeSectionId) ?? null;
+  const activeIndex = active ? sections.indexOf(active) : -1;
+  const keepFocus = (e: React.SyntheticEvent) => e.preventDefault();
 
   // Pin the bar to the top of the on-screen keyboard instead of the layout
   // viewport bottom (where `fixed bottom-0` leaves it stranded behind/above the
@@ -185,7 +194,9 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
   // A new section gets the caret straight away, so the writer keeps typing.
   const addSectionAndFocus = (type: SectionType) => {
     onEditorAction?.();
-    const id = addSection(type);
+    const active = useUIStore.getState().activeSectionId;
+    const id = addSection(type, undefined, active);
+    useUIStore.getState().setActiveSectionId(id);
     setAddSectionOpen(false);
     const lineId = useSongStore.getState().sections.find((s) => s.id === id)?.lines[0]?.id;
     if (lineId) focusLyricLine(lineId);
@@ -215,6 +226,76 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
       <div className="relative mx-auto w-full max-w-[420px]">
         {/* Section type picker — full-width bar on mobile; a centered floating
             card above the bar on desktop. */}
+        {editOpen && active && inLyrics && (
+          <div
+            className="animate-in slide-in-from-bottom-2 duration-200 md:absolute md:bottom-full md:left-1/2 md:-translate-x-1/2 md:mb-3 md:rounded-2xl md:border md:border-border/60 md:shadow-lg"
+            style={{ background: "var(--cocoa-deep)" }}
+            onMouseDown={keepFocus}
+          >
+            <div className="flex w-full flex-col gap-3 px-4 pt-4 pb-3 md:max-w-md md:py-3">
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {(["verse", "chorus", "pre-chorus", "bridge", "intro", "outro", "instrumental"] as SectionType[]).map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => useSongStore.getState().updateSection(active.id, { type: t })}
+                    aria-pressed={active.type === t}
+                    className={"inline-flex items-center rounded-lg px-3 h-9 type-label font-semibold capitalize " + (active.type === t ? "btn-sculpt-amber" : "btn-sculpt-cream")}
+                  >
+                    {t === "pre-chorus" ? "Pre-Chorus" : t}
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-1.5">
+                {SECTION_COLOR_KEYS.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-label={`Set color ${c}`}
+                    onClick={() => useSongStore.getState().setSectionColor(active.id, c)}
+                    className={"h-7 w-7 rounded-md border border-white/30 " + (active.color === c ? "ring-2 ring-white scale-110" : "")}
+                    style={{ backgroundColor: `var(--section-tint-${c})` }}
+                  />
+                ))}
+                <button type="button" aria-label="Clear color" onClick={() => useSongStore.getState().setSectionColor(active.id, null)} className="h-7 w-7 inline-flex items-center justify-center rounded-md border border-white/30 text-white/80">
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <div className="flex items-center justify-center gap-2">
+                <button type="button" aria-label="Move section up" disabled={activeIndex <= 0} onClick={() => useSongStore.getState().moveSection(active.id, -1)} className="btn-sculpt-cream inline-flex h-9 items-center gap-1 rounded-lg px-3 type-label font-semibold disabled:opacity-40">
+                  <ArrowUp className="h-4 w-4" />Up
+                </button>
+                <button type="button" aria-label="Move section down" disabled={activeIndex >= sections.length - 1} onClick={() => useSongStore.getState().moveSection(active.id, 1)} className="btn-sculpt-cream inline-flex h-9 items-center gap-1 rounded-lg px-3 type-label font-semibold disabled:opacity-40">
+                  <ArrowDown className="h-4 w-4" />Down
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const id = useSongStore.getState().duplicateSection(active.id);
+                    if (id) useUIStore.getState().setActiveSectionId(id);
+                  }}
+                  className="btn-sculpt-cream inline-flex h-9 items-center gap-1 rounded-lg px-3 type-label font-semibold"
+                >
+                  <Copy className="h-4 w-4" />Duplicate
+                </button>
+                <button
+                  type="button"
+                  disabled={sections.length <= 1}
+                  onClick={() => {
+                    if (!confirmDelete) { setConfirmDelete(true); return; }
+                    setConfirmDelete(false);
+                    setEditOpen(false);
+                    useSongStore.getState().removeSection(active.id);
+                    useUIStore.getState().setActiveSectionId(null);
+                  }}
+                  className="inline-flex h-9 items-center gap-1 rounded-lg bg-destructive px-3 type-label font-semibold text-[var(--destructive-foreground)] disabled:opacity-40"
+                >
+                  <Trash2 className="h-4 w-4" />{confirmDelete ? "Tap again" : "Delete"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
         {addSectionOpen && (
           <div
             className="animate-in slide-in-from-bottom-2 duration-200 md:absolute md:bottom-full md:left-1/2 md:-translate-x-1/2 md:mb-3 md:rounded-2xl md:border md:border-border/60 md:shadow-lg"
@@ -291,16 +372,32 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
               {pending ? "Saving…" : starting ? "Starting…" : recording ? `Stop · ${fmtElapsed(elapsed)}` : "Record Voice"}
             </button>
 
+            {inLyrics && sections.length > 0 && (
+              <button
+                type="button"
+                onMouseDown={keepFocus}
+                onClick={() => { setConfirmDelete(false); setAddSectionOpen(false); setEditOpen((o) => !o); }}
+                disabled={!active}
+                className="flex h-12 flex-1 items-center justify-center gap-1 whitespace-nowrap border-l border-black/15 px-1 type-label font-bold text-[var(--cocoa-foreground)] transition-[filter,transform] active:translate-y-px active:brightness-95 disabled:opacity-50"
+                style={{ background: "var(--cocoa)" }}
+                aria-expanded={editOpen}
+                aria-label="Edit section"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                Edit
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => setAddSectionOpen((o) => !o)}
+              onMouseDown={keepFocus}
+              onClick={() => { setEditOpen(false); setAddSectionOpen((o) => !o); }}
               className="flex h-12 flex-1 items-center justify-center gap-1 whitespace-nowrap border-l border-black/15 px-1 type-label font-bold text-[var(--cocoa-foreground)] transition-[filter,transform] active:translate-y-px active:brightness-95"
               style={{ background: "var(--cocoa)" }}
               aria-expanded={addSectionOpen}
-              aria-label="Add lyrics section"
+              aria-label="Add section"
             >
               <Plus className="h-3.5 w-3.5" />
-              Add Lyrics Section
+              Add
             </button>
           </div>
         </div>
