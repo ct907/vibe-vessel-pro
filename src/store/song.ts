@@ -258,6 +258,8 @@ function sanitizeInspirationItems(raw: unknown): InspirationItem[] {
   return items.slice(0, MAX_INSPIRATION_ITEMS);
 }
 
+export const isTempoSet = (meta: { tempoSet?: boolean }) => meta.tempoSet !== false;
+
 export interface SongState {
   meta: {
     /** Stable identity for the song library; absent in projects saved before it existed. */
@@ -268,6 +270,8 @@ export interface SongState {
     keyRoot: string;
     keyMode: Mode;
     bpm: number;
+    /** False for a new song until the user sets a tempo; undefined (older saves) counts as set. */
+    tempoSet?: boolean;
     /** Time signature numerator (beats per bar). Default 4. */
     beatsPerBar: number;
     /** Time signature denominator (beat unit). Default 4. */
@@ -1536,7 +1540,7 @@ export const useSongStore = create<SongState>((rawSet, get) => {
   }) as typeof rawSet;
 
   return {
-  meta: { songId: nanoid(), title: "", keyRoot: "C", keyMode: "maj", bpm: 92, beatsPerBar: 4, beatUnit: 4 },
+  meta: { songId: nanoid(), title: "", keyRoot: "C", keyMode: "maj", bpm: 92, tempoSet: false, beatsPerBar: 4, beatUnit: 4 },
   sections: [seed.section],
   basket: [],
   progression: [seed.pattern],
@@ -1580,7 +1584,7 @@ export const useSongStore = create<SongState>((rawSet, get) => {
       })),
     };
   }); },
-  setBpm: (bpm) => set((s) => ({ meta: { ...s.meta, bpm: Math.max(40, Math.min(220, bpm)) } })),
+  setBpm: (bpm) => set((s) => ({ meta: { ...s.meta, tempoSet: true, bpm: Math.max(40, Math.min(220, bpm)) } })),
 
   setTimeSignature: (beatsPerBar, beatUnit) => set((s) => {
     const bpb = Math.max(1, Math.min(16, Math.round(beatsPerBar)));
@@ -1807,7 +1811,7 @@ export const useSongStore = create<SongState>((rawSet, get) => {
     redoStack.length = 0;
     const fresh = makeSection("verse");
     set((s) => ({
-      meta: { songId: nanoid(), title: "", keyRoot: "C", keyMode: "maj", bpm: 92, beatsPerBar: 4, beatUnit: 4 },
+      meta: { songId: nanoid(), title: "", keyRoot: "C", keyMode: "maj", bpm: 92, tempoSet: false, beatsPerBar: 4, beatUnit: 4 },
       sections: [fresh.section],
       progression: [fresh.pattern],
       basket: [],
@@ -3973,7 +3977,7 @@ export const useSongStore = create<SongState>((rawSet, get) => {
         return { sec, pat };
       });
       set({
-        meta: { beatsPerBar: 4, beatUnit: 4, ...(parsed.meta ?? get().meta) },
+        meta: { beatsPerBar: 4, beatUnit: 4, tempoSet: true, ...(parsed.meta ?? get().meta) },
         sections: [section, ...extras.map((e) => e.sec)],
         progression: [firstPattern, ...extras.map((e) => e.pat)],
         basket: [],
@@ -4147,7 +4151,7 @@ export const useSongStore = create<SongState>((rawSet, get) => {
       console.warn(`[song.load] dropped ${invalidCount} invalid chord(s) from imported file`);
     }
     set({
-      meta: { beatsPerBar: 4, beatUnit: 4, ...(parsed.meta ?? get().meta) },
+      meta: { beatsPerBar: 4, beatUnit: 4, tempoSet: true, ...(parsed.meta ?? get().meta) },
       sections: reconciledSections,
       progression: migratedProgression,
       basket: [],

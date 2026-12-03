@@ -3,6 +3,22 @@
 Task E1 in `docs/ux-tasks.md`. Nothing here is built. Items marked **ASSUMED** are my
 defaults where you haven't decided yet.
 
+## Staging (revised after reading the store)
+
+The store already treats `section.chords` as the single source of truth and regenerates
+`line.chords` and the Arrange blocks from it (about 25 actions use the `SSOT_MODE`
+marker). So "chord data in three places" is already managed: two of the three are
+projections. Removing them is a rewrite of every chord action, and only pays off once
+the Arrange screen is gone. So the work is staged, additive first:
+
+1. **Additive (no reader rewrite).** `meta.tempoSet` and the tempo prompt (done).
+   A derived section timeline computed from the existing blocks (the maths already in
+   `migrateToV4`). Optional per-section length and time signature fields.
+2. **Views and audio layer** (Lyrics, Chords, Record; audio strip across sections)
+   built on the existing source of truth.
+3. **Subtractive.** When Arrange is retired, delete the blocks and mirrors, and make v4
+   the stored format. `migrateToV4` and its tests are ready for that step.
+
 ## Principles
 
 1. **The master clock is seconds.** BPM and time signature (project settings) convert

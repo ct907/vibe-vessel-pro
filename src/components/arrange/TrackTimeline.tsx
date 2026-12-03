@@ -28,6 +28,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { startRecording, type RecorderHandle } from "@/lib/audio/recorder";
+import { ensureTempo } from "@/components/common/TempoGateDialog";
 import { putAudioBlob, deleteAudioBlob, getAudioBlob } from "@/lib/audio/blob-store";
 import { getAudioContext } from "@/lib/audio/context";
 import { scheduleCountIn } from "@/lib/audio/metronome";
@@ -786,6 +787,7 @@ export function TrackTimeline() {
     }
     startingRef.current = true;
     try {
+      if (!(await ensureTempo())) return;
       const ac = getAudioContext();
       if (ac.state === "suspended") await ac.resume();
       const handle = await startRecording({ onLevel: setRecLevel });
