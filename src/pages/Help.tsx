@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { useOnboardingStore } from "@/store/onboarding";
 import { ArrowLeft, BookOpen } from "lucide-react";
 import lyricsImg from "@/assets/help/lyrics-tab.png";
 import chordsImg from "@/assets/help/chords-tab.png";
@@ -185,6 +186,7 @@ const QUICK_TIPS = [
 ];
 
 export default function Help() {
+  const navigate = useNavigate();
   useEffect(() => {
     document.title = "Help & User Manual · felt.";
     const desc = document.querySelector('meta[name="description"]');
@@ -246,10 +248,20 @@ export default function Help() {
         {/* Body */}
         <article className="min-w-0">
           <h1 className="font-display text-4xl mb-3">felt. — User Manual</h1>
-          <p className="text-base text-muted-foreground mb-10 max-w-2xl">
+          <p className="text-base text-muted-foreground mb-6 max-w-2xl">
             A short, friendly walkthrough for writing songs in felt. No music theory required —
             if you can hum a melody, you can use this app.
           </p>
+          <button
+            type="button"
+            onClick={() => {
+              useOnboardingStore.getState().enable();
+              navigate("/app");
+            }}
+            className="btn-sculpt-amber rounded-lg px-4 h-10 font-semibold mb-10"
+          >
+            Show me around
+          </button>
 
           <div className="space-y-12">
             {SECTIONS.map((s) => (

@@ -213,6 +213,12 @@ function LineRow({
     addLine,
     noteLyricCaret,
   } = useSongStore();
+  const isBlankSongFirstLine = useSongStore(
+    (s) =>
+      s.sections[0]?.id === sectionId &&
+      s.sections[0].lines[0]?.id === line.id &&
+      s.sections.every((sec) => sec.lines.every((l) => !l.text.trim())),
+  );
   const [slashDialog, setSlashDialog] = useState(false);
   const [slashType, setSlashType] = useState<SectionType>("verse");
   const [slashCustomLabel, setSlashCustomLabel] = useState("");
@@ -712,7 +718,7 @@ function LineRow({
               return;
             }
           }}
-          placeholder={line._isChordOverflow ? "…continued — type to make this its own line" : "Write your lyric line…"}
+          placeholder={line._isChordOverflow ? "…continued — type to make this its own line" : isBlankSongFirstLine ? "Start writing…" : "Write your lyric line…"}
           className={cn(
             "w-full min-h-[1.875rem] bg-transparent border-0 outline-none resize-none overflow-hidden font-display type-body leading-[1.875rem] text-foreground placeholder:italic placeholder:text-muted-foreground/60 dark:placeholder:opacity-40 px-1 ml-1 break-words",
             isFocused && "pr-8",

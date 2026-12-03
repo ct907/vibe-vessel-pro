@@ -4,7 +4,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { ChordSymbol, suggestChords, parseChord, normalizeRoot, parseNashvilleInput, transposeChord, rootToPc } from "@/lib/music/chords";
+import { ChordSymbol, suggestChords, nashvilleLadder, parseChord, normalizeRoot, parseNashvilleInput, transposeChord, rootToPc } from "@/lib/music/chords";
 import { effectiveKeyAt } from "@/lib/music/keyChange";
 import { useSongStore } from "@/store/song";
 import { getChordColorClasses } from "@/lib/music/chordColor";
@@ -158,12 +158,18 @@ export function ChordPickerSheet({ open, onOpenChange, initialChord, onPick, onP
   // variations in the grid (just like typing the root letter) so the user can
   // pick any quality below the input. Multi-number sequences keep their grouped
   // preview band instead.
+  const originalDisplay = initialChord ? toSounding(initialChord).display : null;
+  const showInKey = !!initialChord && (!query.trim() || query.trim() === originalDisplay);
   const suggestions = useMemo(
     () =>
-      nashvilleChords && nashvilleChords.length === 1
-        ? suggestChords(nashvilleChords[0].root)
-        : suggestChords(query),
-    [query, nashvilleChords],
+      showInKey
+        ? nashvilleLadder(effective.root, effective.mode)
+            .filter((d) => d.chord.display !== originalDisplay)
+            .map((d) => ({ symbol: d.chord, label: d.numeral }))
+        : nashvilleChords && nashvilleChords.length === 1
+          ? suggestChords(nashvilleChords[0].root)
+          : suggestChords(query),
+    [query, nashvilleChords, showInKey, effective.root, effective.mode, originalDisplay],
   );
 
   // Picking a chord no longer auto-closes the sheet — user can keep adding chords.
@@ -414,13 +420,17 @@ export function ChordPickerSheet({ open, onOpenChange, initialChord, onPick, onP
             </button>
           )}
 
-          {!query.trim() && (
+          {!query.trim() && !showInKey && (
             <p className="text-sm text-muted-foreground">
               Type a root letter (A–G) for variations, or a full chord like <code className="font-mono-chord">Fmaj7</code>. Or type Nashville numbers like <code className="font-mono-chord">2 5 1</code>.
             </p>
           )}
 
-          {query.trim() && (
+          {showInKey && (
+            <p className="text-xs uppercase tracking-wide text-muted-foreground -mb-1">Swap for another chord in your key</p>
+          )}
+
+          {(query.trim() || showInKey) && (
             isMobile ? (
               <div className="overflow-x-auto overflow-y-hidden -mx-1 px-1 shrink-0">
                 <div className="flex gap-2 w-max pb-2">

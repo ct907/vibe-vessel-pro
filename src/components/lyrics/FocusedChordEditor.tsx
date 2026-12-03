@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { CSSProperties, RefObject } from "react";
-import { ChordSymbol, suggestChords, parseChord, parseNashvilleInput, transposeChord } from "@/lib/music/chords";
+import { ChordSymbol, suggestChords, nashvilleLadder, parseChord, parseNashvilleInput, transposeChord } from "@/lib/music/chords";
 import { effectiveKeyAt } from "@/lib/music/keyChange";
 import { getChordColorClasses } from "@/lib/music/chordColor";
 import { playChord } from "@/lib/music/audio";
@@ -14,7 +14,7 @@ import {
 import { useUIStore } from "@/store/ui";
 import { useOnboardingStore } from "@/store/onboarding";
 import { toast } from "sonner";
-import { ChevronRight, Plus } from "lucide-react";
+import { ArrowLeftRight, ChevronRight, Plus } from "lucide-react";
 import { PresetList } from "@/components/progressions/PresetList";
 import { SlashBassPicker } from "@/components/chord/ChordPickerSheet";
 import { ChordInputTabs } from "@/components/chord/ChordInputTabs";
@@ -279,12 +279,23 @@ export function FocusedChordEditor(props: Props) {
   // variations in the grid (just like typing the root letter) so the user can
   // pick any quality below the input. Multi-number sequences keep their grouped
   // preview band instead.
+  const editedChord = isProgression
+    ? progChord?.chord
+    : anchorId && section
+      ? getLineChordsViaSSOT(section, lyricsLineId).find((c) => c.id === anchorId)?.chord
+      : undefined;
+  const editedDisplay = editedChord ? toSounding(editedChord).display : null;
+  const showInKey = !!editedDisplay && (!query.trim() || query.trim() === editedDisplay);
   const suggestions = useMemo(
     () =>
-      nashvilleChords && nashvilleChords.length === 1
-        ? suggestChords(nashvilleChords[0].root)
-        : suggestChords(query),
-    [query, nashvilleChords],
+      showInKey
+        ? nashvilleLadder(effective.root, effective.mode)
+            .filter((d) => d.chord.display !== editedDisplay)
+            .map((d) => ({ symbol: d.chord, label: d.numeral }))
+        : nashvilleChords && nashvilleChords.length === 1
+          ? suggestChords(nashvilleChords[0].root)
+          : suggestChords(query),
+    [query, nashvilleChords, showInKey, effective.root, effective.mode, editedDisplay],
   );
 
   const handlePickNashville = (chords: ChordSymbol[]) => {
@@ -552,6 +563,10 @@ export function FocusedChordEditor(props: Props) {
         </button>
       )}
 
+      {showInKey && (
+        <p className="px-3 pb-1 text-xs uppercase tracking-wide text-muted-foreground shrink-0">Swap for another chord in your key</p>
+      )}
+
       {showControls && suggestions.length > 0 && (
         <div
           className="flex gap-2 overflow-x-auto px-3 pb-2 shrink-0"
@@ -580,11 +595,11 @@ export function FocusedChordEditor(props: Props) {
                 </button>
                 <button
                   type="button"
-                  aria-label={`Add ${s.symbol.display}`}
+                  aria-label={`${isAdding ? "Add" : "Replace with"} ${s.symbol.display}`}
                   onClick={() => handlePick(s.symbol)}
                   className="flex items-center px-2 bg-transparent border-0"
                 >
-                  <Plus className="h-5 w-5 opacity-70" aria-hidden />
+                  {isAdding ? <Plus className="h-5 w-5 opacity-70" aria-hidden /> : <ArrowLeftRight className="h-4 w-4 opacity-70" aria-hidden />}
                 </button>
               </div>
             );
