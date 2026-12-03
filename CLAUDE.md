@@ -28,3 +28,8 @@ Always develop on branch `claude/enhance-chord-interface-DqKIg`. Create it local
 - No unnecessary abstractions — prefer inline over premature helpers.
 - Prefer editing existing files over creating new ones.
 - Do not add error handling for scenarios that can't happen.
+
+## UX backlog
+`docs/ux-tasks.md` is the task list from the December 2026 usability test (findings in
+`docs/ux-test-2026-12-friction.md`). Read it before UX work, follow its decisions log,
+and tick items off when they ship.
