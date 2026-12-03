@@ -1,3 +1,4 @@
+import { clipEndSec, type RecTrack } from "@/store/recordings";
 import type { ChordSymbol } from "@/lib/music/chords";
 import { patternPlayBeats, type LyricLine, type PatternBlock, type Section, type SerializedSong } from "@/store/song";
 
@@ -34,6 +35,35 @@ export function sectionTimeline(
     cursor += lengthBeats;
     return span;
   });
+}
+
+export interface SectionClipRef {
+  trackId: string;
+  trackName: string;
+  color: string;
+  clipIndex: number;
+  startSec: number;
+  endSec: number;
+}
+
+/** Clips that overlap a section's stretch of the clock. Audio never moves with sections, so this is just a lookup. */
+export function clipsOverSection(span: { startSec: number; endSec: number }, tracks: RecTrack[]): SectionClipRef[] {
+  const out: SectionClipRef[] = [];
+  for (const t of tracks) {
+    t.clips.forEach((c, clipIndex) => {
+      const end = clipEndSec(c);
+      if (end > span.startSec && c.startSec < span.endSec) {
+        out.push({ trackId: t.id, trackName: t.name, color: t.color, clipIndex, startSec: c.startSec, endSec: end });
+      }
+    });
+  }
+  return out;
+}
+
+export function fmtTimecode(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${m}:${String(s).padStart(2, "0")}`;
 }
 
 /** Where a chord lands when its old data gave no beat position. */

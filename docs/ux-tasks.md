@@ -72,16 +72,16 @@ cards. The user picks which layer is maximized; the other two get partial contro
   (Lyrics = Write; Chords = Arrange chord editor; Record = Arrange timeline, one at a
   time). Still open: landing "Write"/"Record" entry points, partial layers per view
   (E3 to E5), Sort mode and Arrange banner removal.
-- ⬜ **E3 Lyrics view** = today's Write. Notes stay a child of the section and are
+- ✅ **E3 Lyrics view** = today's Write. Notes stay a child of the section and are
   **only visible in this view**. The per-section Chords toggle goes away (chord row
   is always the partial layer). Partial chord controls: add by typing, in-key swap,
   delete, move.
-- ⬜ **E4 Chords view.** Chord row maximized: beat length, drag-resize, JAM, Browse
+- 🟡 **E4 Chords view.** Built: it is the existing chord editor (beat length, resize, JAM, progressions, Spice, format, octave/bass, sound, key change) with the saturated header removed, notes removed, and the audio strip added; each block already shows its lyric line as reference. Not done: dimmed lyric reference styling, and its toolbar is not yet regrouped. Chord row maximized: beat length, drag-resize, JAM, Browse
   progressions, Spice, Format chords, octave/bass, sound for this section, key
   change, add bar. Lyrics shown dim as reference.
-- ⬜ **E5 Record view.** Multitrack editor (tracks, clips, takes, overdub, section
+- ✅ **E5 Record view.** Takes list (with star, rename, detect chords) moved here from Lyrics view; the ruler now uses the same section timeline as the audio layer. Multitrack editor (tracks, clips, takes, overdub, section
   ruler). Takes list lives here only.
-- ⬜ **E6 Audio layer in Lyrics/Chords.** Audio keeps its timeline position. Each
+- ✅ **E6 Audio layer in Lyrics/Chords.** Recording in any view keeps the take and also lays a copy on the first track (end of existing audio). Each section shows a chip per clip crossing it with start–end timecode; tapping opens Record view (does not yet select that clip). Whole-section granularity (O3). Audio keeps its timeline position. Each
   section card shows the clips that cross it as a layer, with a small start–end
   timecode label. Tapping it opens Record view on that clip.
 - ⬜ **E8 Latency compensation.** Estimate input latency, manual offset in settings,

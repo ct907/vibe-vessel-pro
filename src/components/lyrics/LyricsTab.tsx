@@ -82,6 +82,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ConfirmDeleteDialog } from "@/components/common/ConfirmDeleteDialog";
+import { SectionAudioStrip } from "@/components/section/SectionAudioStrip";
 import { dropSelectedLines, copyLines, cutLines, deleteLines, pasteLines } from "@/lib/line-clipboard";
 import { sectionTintStyle, SectionColorPicker, SECTION_COLOR_KEYS } from "@/components/section/SectionColorPicker";
 import { KeyChangeSticker } from "@/components/section/KeyChangeSticker";
@@ -1097,21 +1098,11 @@ function SectionCard({
   };
 
   const hasComment = !!(section.comment && section.comment.trim().length);
-  const hasChords = section.chords.length > 0;
   const chordsVisible = getSectionChordsVisible(section);
   const notesOpen = section.notesOpen ?? false;
 
   const sectionToggles = (
     <>
-      <SectionToggleButton
-        icon={<Guitar className="h-3.5 w-3.5" />}
-        label="Chords"
-        pressed={chordsVisible}
-        hasContent={hasChords}
-        onClick={() => setSectionChordsVisible(section.id, !chordsVisible)}
-        disabled={section.type === "instrumental"}
-        title={section.type === "instrumental" ? "Instrumental sections always show chords" : "Show or hide chords"}
-      />
       <SectionToggleButton
         icon={<NotebookPen className="h-3.5 w-3.5" />}
         label="Notes"
@@ -1441,6 +1432,7 @@ function SectionCard({
       {!sortMode && isMobile && <div className="flex items-center gap-2 pb-2">{sectionToggles}</div>}
       </div>
 
+      <div className="empty:hidden mt-1 px-1"><SectionAudioStrip sectionId={section.id} /></div>
       {movingLines && (
         <MoveDropZone label={section.collapsed ? "Drop at start of this section" : "Drop at top of section"} onDrop={() => dropSelectedLines(section.id, null)} />
       )}

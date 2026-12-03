@@ -58,7 +58,6 @@ import {
   Lock,
   Unlock,
   Check,
-  NotebookPen,
   SlidersHorizontal,
 } from "lucide-react";
 import { getChordColorClasses } from "@/lib/music/chordColor";
@@ -66,13 +65,11 @@ import { playChord } from "@/lib/music/audio";
 import { ChordSymbol, transposeChord } from "@/lib/music/chords";
 import { computeEffectiveOffsets } from "@/lib/music/keyChange";
 import { cn } from "@/lib/utils";
-import { sectionTintStyle, sectionHeaderStyle, SectionColorPicker, SECTION_COLOR_KEYS } from "@/components/section/SectionColorPicker";
+import { SectionAudioStrip } from "@/components/section/SectionAudioStrip";
+import { sectionTintStyle, SectionColorPicker, SECTION_COLOR_KEYS } from "@/components/section/SectionColorPicker";
 import { KeyChangeSticker } from "@/components/section/KeyChangeSticker";
-import { SectionToggleButton } from "@/components/section/SectionToggleButton";
 import { ChordActionRow } from "@/components/chord/ChordActionRow";
 import { SectionSoundSheet } from "@/components/sound/SectionSoundSheet";
-import { Textarea } from "@/components/ui/textarea";
-import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 import { toast } from "@/hooks/use-toast";
 
 import { useIsMobile, useIsDesktop } from "@/hooks/use-mobile";
@@ -953,8 +950,6 @@ function SectionGroup({
   const toggleSectionCollapsed = useSongStore((s) => s.toggleSectionCollapsed);
   const duplicateSection = useSongStore((s) => s.duplicateSection);
   const setSectionColor = useSongStore((s) => s.setSectionColor);
-  const setSectionComment = useSongStore((s) => s.setSectionComment);
-  const setSectionNotesOpen = useSongStore((s) => s.setSectionNotesOpen);
   const replacePatternChords = useSongStore((s) => s.replacePatternChords);
   const section = useSongStore((s) => s.sections.find((sec) => sec.id === sectionId));
   const allSections = useSongStore((s) => s.sections);
@@ -965,8 +960,6 @@ function SectionGroup({
   const [customRenameOpen, setCustomRenameOpen] = useState(false);
   const [pendingKeyChange, setPendingKeyChange] = useState(false);
   const [soundOpen, setSoundOpen] = useState(false);
-  const hasComment = !!(section?.comment && section.comment.trim().length);
-  const notesOpen = section?.notesOpen ?? false;
   const effectiveOffsets = useMemo(() => computeEffectiveOffsets(allSections), [allSections]);
   const effectiveOffset = effectiveOffsets[index] ?? 0;
   const isFirstSection = index === 0;
@@ -1018,17 +1011,6 @@ function SectionGroup({
     }
   }
 
-  const notesToggle = (
-    <SectionToggleButton
-      icon={<NotebookPen className="h-3.5 w-3.5" />}
-      label="Notes"
-      pressed={notesOpen}
-      hasContent={hasComment}
-      onClick={() => setSectionNotesOpen(sectionId, !notesOpen)}
-      title="Show or hide notes"
-    />
-  );
-
   return (
     <div
       ref={cardRef}
@@ -1039,7 +1021,6 @@ function SectionGroup({
       {/* Section header — Notes sits in its row on desktop, a second row on mobile */}
       <div
         className="px-3 rounded-xl"
-        style={sectionHeaderStyle(section?.color)}
       >
       <div className="flex items-center gap-2 h-12">
         <button
@@ -1087,7 +1068,6 @@ function SectionGroup({
             onCancelInitial={() => setPendingKeyChange(false)}
           />
         )}
-        {!sortMode && !isMobile && notesToggle}
         {sortMode ? (
           <div className="ml-auto flex items-center gap-1">
             <Button
@@ -1254,22 +1234,9 @@ function SectionGroup({
           </div>
         )}
       </div>
-      {!sortMode && isMobile && <div className="flex items-center gap-2 pb-2">{notesToggle}</div>}
       </div>
 
-      {/* Section notes */}
-      <Collapsible open={notesOpen} onOpenChange={(o) => setSectionNotesOpen(sectionId, o)} className="empty:hidden">
-        <CollapsibleContent className="overflow-hidden data-[state=open]:animate-collapsible-down data-[state=closed]:animate-collapsible-up">
-          <div className="mt-2 w-full">
-            <Textarea
-              value={section?.comment ?? ""}
-              onChange={(e) => setSectionComment(sectionId, e.target.value)}
-              placeholder="Notes for this section…"
-              className="min-h-[80px] font-display text-base"
-            />
-          </div>
-        </CollapsibleContent>
-      </Collapsible>
+      <SectionAudioStrip sectionId={sectionId} />
 
       {/* Pattern blocks within this section. Pattern-block reordering is
           intentionally NOT exposed: the lyrics tab's chord row order is

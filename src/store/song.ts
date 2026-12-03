@@ -1025,13 +1025,9 @@ export function getLineChordsViaSSOT(section: Section, lineId: string): ChordAnc
   return out;
 }
 
-/**
- * Effective chord-row visibility for a section in Write and Record. Explicit
- * user choice (chordsVisible !== undefined) always wins; otherwise chord rows
- * are shown so the "add your chords here" target is always discoverable.
- */
-export function getSectionChordsVisible(section: Section): boolean {
-  return section.chordsVisible ?? true;
+/** The chord row is always shown; the old per-section hide switch is gone (views decide emphasis instead). */
+export function getSectionChordsVisible(_section: Section): boolean {
+  return true;
 }
 
 /**

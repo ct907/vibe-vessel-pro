@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { Plus, Trash2, Timer, GripVertical, Copy, Star, Repeat, Upload, X, MoreVertical, SlidersHorizontal, Scissors, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { Draggable, Droppable } from "@hello-pangea/dnd";
+import { sectionTimeline } from "@/lib/music/timeline";
 import { useSongStore } from "@/store/song";
 import {
   useRecordingsStore,
@@ -126,24 +127,25 @@ function ClipWaveform({
   return <canvas ref={canvasRef} style={{ width, height }} />;
 }
 
-/** Bars for a section = sum of its pattern bars, or a sensible default. */
+/** Section layout on the ruler, from the shared song timeline (same spans the audio layer uses). */
 function useSectionBars() {
   const sections = useSongStore((s) => s.sections);
   const progression = useSongStore((s) => s.progression);
-  const beatsPerBar = useSongStore((s) => s.meta.beatsPerBar);
-  let cursor = 0;
-  const layout = sections.map((sec) => {
-    const bars =
-      progression
-        .filter((p) => (p.sectionId ?? p.id) === sec.id)
-        .reduce((a, p) => a + p.bars, 0) || 4;
+  const meta = useSongStore((s) => s.meta);
+  const beatsPerBar = meta.beatsPerBar;
+  const spans = sectionTimeline(sections, progression, meta);
+  const layout = sections.map((sec, i) => {
     const chords = [...new Map(sec.chords.map((c) => [c.chord.display, c.chord])).values()].slice(0, 4);
-    const tintKey = sec.color;
-    const block = { id: sec.id, label: sec.label, bars, chords, startBar: cursor, tintKey };
-    cursor += bars;
-    return block;
+    return {
+      id: sec.id,
+      label: sec.label,
+      bars: spans[i].lengthBeats / beatsPerBar,
+      chords,
+      startBar: spans[i].startBeat / beatsPerBar,
+      tintKey: sec.color,
+    };
   });
-  return { layout, totalBars: cursor, beatsPerBar };
+  return { layout, totalBars: (spans.at(-1)?.startBeat ?? 0) / beatsPerBar + (spans.at(-1)?.lengthBeats ?? 0) / beatsPerBar, beatsPerBar };
 }
 
 /** Takes clipboard tray, pinned at the top of Track view. Shows every take
@@ -169,7 +171,7 @@ function BestTakesTray() {
               className="hide-scroll flex gap-2 overflow-x-auto"
             >
               {ordered.length === 0 ? (
-                <span className="py-1.5 text-xs italic text-ink-soft">Record takes in Write to drag them here.</span>
+                <span className="py-1.5 text-xs italic text-ink-soft">Takes you record appear here to drag into a track.</span>
               ) : (
                 ordered.map((take, i) => (
                   <Draggable key={take.id} draggableId={`take:${take.id}`} index={i}>

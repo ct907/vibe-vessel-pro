@@ -10,6 +10,7 @@ import { AnchoredCoachMark } from "@/components/onboarding/OnboardingCoachMark";
 import { EmptyTapCard } from "@/components/common/EmptyTapCard";
 import { WriteStickyBar } from "@/components/write/WriteStickyBar";
 import { useIsDesktop } from "@/hooks/use-mobile";
+import { RecordingsStrip } from "@/components/write/RecordingsStrip";
 import { TrackTimeline } from "./TrackTimeline";
 
 interface Props {
@@ -76,6 +77,7 @@ export function ArrangeMode({ sortMode, onSwitchTab, showOnboarding }: Props) {
     <div className="flex flex-col gap-4 md:grid md:grid-cols-5 md:items-start md:gap-6">
       {view === "track" && (
         <div className="md:col-span-3 md:col-start-2 min-w-0" ref={timelineRef}>
+          {hasTakes && <div className="mb-4"><RecordingsStrip /></div>}
           <TrackTimeline />
         </div>
       )}

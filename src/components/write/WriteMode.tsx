@@ -6,7 +6,6 @@ import { useTakesStore } from "@/store/takes";
 import { useOnboardingStore } from "@/store/onboarding";
 import { AnchoredCoachMark } from "@/components/onboarding/OnboardingCoachMark";
 import { useIsDesktop } from "@/hooks/use-mobile";
-import { RecordingsStrip } from "./RecordingsStrip";
 import { WriteStickyBar, requestStickyBarRecording, focusLyricLine } from "./WriteStickyBar";
 
 interface Props {
@@ -36,12 +35,14 @@ export function WriteMode({ sortMode, onSwitchTab, showOnboarding }: Props) {
   const onboarding = useOnboardingStore();
   const canCoach = onboarding.enabled && showOnboarding && onboarding.globalPhase === 2;
   const recordButtonRef = useRef<HTMLButtonElement | null>(null);
-  const recStripRef = useRef<HTMLDivElement | null>(null);
 
   // Capture walkthrough: once recording is rolling, move from the record prompt
   // to the "your take lives here" callout.
   useEffect(() => {
-    if (canCoach && onboarding.captureStep === 1 && showRecordings) onboarding.setCaptureStep(2);
+    if (canCoach && onboarding.captureStep === 1 && showRecordings) {
+      onboarding.setCaptureStep(0);
+      onboarding.setLyricsStep(1);
+    }
   }, [canCoach, onboarding, showRecordings]);
 
   // Revealing the lyrics editor (by tap or otherwise) ends the capture phase and
@@ -79,15 +80,7 @@ export function WriteMode({ sortMode, onSwitchTab, showOnboarding }: Props) {
 
   return (
     <div className="flex flex-col gap-4 md:grid md:grid-cols-5 md:items-start md:gap-6">
-      {/* Left column — recordings (2 of 5) */}
-      {showRecordings && (
-        <div className="md:col-span-2" ref={recStripRef}>
-          <RecordingsStrip />
-        </div>
-      )}
-
-      {/* Right column — lyrics (3 of 5), centred until there are recordings */}
-      <div className={showRecordings ? "md:col-span-3 min-w-0" : "md:col-span-3 md:col-start-2 min-w-0"}>
+      <div className="md:col-span-3 md:col-start-2 min-w-0">
         <LyricsTab sortMode={sortMode} onSwitchTab={onSwitchTab} showOnboarding={showOnboarding} />
       </div>
 
@@ -105,17 +98,6 @@ export function WriteMode({ sortMode, onSwitchTab, showOnboarding }: Props) {
           message={`${tapVerb} Record Voice to capture a vocal idea — your first take.`}
           arrowSide="bottom"
           onDismiss={() => onboarding.dismissCoachMark("capture-1")}
-        />
-      )}
-      {canCoach && onboarding.captureStep === 2 && onboarding.dismissedKey !== "capture-2" && (
-        <AnchoredCoachMark
-          anchorRef={recStripRef}
-          step="4/13"
-          message="Your takes live here — tap the ★ to mark your favourite."
-          arrowSide="top"
-          actionLabel="Next"
-          onAction={revealLyricsForTour}
-          onDismiss={() => onboarding.dismissCoachMark("capture-2")}
         />
       )}
     </div>

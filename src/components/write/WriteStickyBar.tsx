@@ -7,7 +7,7 @@ import { SECTION_COLOR_KEYS } from "@/components/section/SectionColorPicker";
 import { useTakesStore } from "@/store/takes";
 import { useSongStore, type SectionType } from "@/store/song";
 import { useUIStore } from "@/store/ui";
-import { useRecordingsStore } from "@/store/recordings";
+import { addTakeCopyAsClip, clipEndSec, useRecordingsStore } from "@/store/recordings";
 import { startRecording, type RecorderHandle } from "@/lib/audio/recorder";
 import { ensureTempo } from "@/components/common/TempoGateDialog";
 import { putAudioBlob } from "@/lib/audio/blob-store";
@@ -161,7 +161,17 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
       if (onRecordComplete) {
         onRecordComplete(blobId, durationSec, mime);
       } else {
-        addTake({ blobId, durationSec, mime });
+        // Keep the take (star, rename, detect chords) and also lay a copy on the song's
+        // timeline, so the audio shows up on the sections it crosses.
+        const takeId = addTake({ blobId, durationSec, mime });
+        const rec = useRecordingsStore.getState();
+        const trackId = rec.tracks[0]?.id ?? rec.addTrack();
+        const take = useTakesStore.getState().takes.find((t) => t.id === takeId);
+        if (trackId && take) {
+          const track = useRecordingsStore.getState().tracks.find((t) => t.id === trackId);
+          const startSec = track ? track.clips.reduce((m, c) => Math.max(m, clipEndSec(c)), 0) : 0;
+          void addTakeCopyAsClip(trackId, take, startSec);
+        }
       }
     } catch {
       toast.error("Couldn't save that recording", {
