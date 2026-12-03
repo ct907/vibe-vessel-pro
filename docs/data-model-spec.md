@@ -42,16 +42,19 @@ defaults where you haven't decided yet.
 ### Chord record (the only copy), in `section.chords`
 ```
 { id, chord (symbol + octave),
-  lineId | null,      // which lyric line's row it sits on; null = a bar with no lyric
-  slot | null,        // display position in that row; null if lineId is null
+  lineId | null,      // which lyric line's chord row it sits on; null = a bar with no lyric
+  row | null,         // overflow row of that chord row (0 = first); null if lineId is null
+  slot | null,        // position within that row; null if lineId is null
   startBeat,          // from the section's start
   lengthBeats }
 ```
 - Replaces today's `lyricsPlacement` + `progressionPlacement` pair, the `line.chords`
   copy and the Arrange `pattern.chords` copy (the ~80 lines of mirror syncing in
   `store/song.ts` go away).
-- **Invariant:** within one line, slot order equals startBeat order. Enforced when
-  writing, covered by a test (extends `chord-invariant.test.ts`).
+- **Invariant:** within one line, ordering by (row, slot) equals ordering by startBeat,
+  and rows are consecutive from 0. Found by migrating the real "Dream On" song: one
+  line carries 9 chords across 3 overflow rows, with rows not necessarily starting at
+  slot 0. Enforced when writing; covered by a test.
 
 ### Removed
 - `progression: PatternBlock[]` and all Arrange block types (116 reads in 15 files).
@@ -139,12 +142,10 @@ Default: *Keep beats* when audio exists, *Rescale beats* when it doesn't. **ASSU
 - New tests: reorder keeps audio time; resize ripples tags only; marker split;
   BPM change with and without audio.
 
-## Open questions
+## Decisions (formerly open)
 
-1. **Resize wording.** I read "grows → the next section moves later; shrinks → the next
-   section moves earlier" (ripple). Your note said the section moves "to the left" when
-   it grows. Please confirm it is the next section that shifts later (right).
-2. Should the stretch limit be capped (for example ±25%), since voice quality drops
-   with extreme ratios?
-3. Is "keep the original for Undo this session only" right, or should clips be able to
-   revert to their original recording after a reload (doubles storage)?
+1. **Resize:** growing a section moves the next section later; shrinking moves it earlier.
+2. **Stretch limit:** capped at ±25% with a warning beyond it (voice quality drops).
+3. **Original recording:** a stretched clip keeps its original audio so it can be
+   reverted at any time, including after a reload. Costs storage; the existing
+   storage-quota warning covers it, and the original is dropped when the clip is deleted.

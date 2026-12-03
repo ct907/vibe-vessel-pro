@@ -56,7 +56,9 @@ Context: writers may record first and write later, and nobody uses Arrange's cho
 blocks. One song, three layers (lyrics, chords, audio), shown on the same section
 cards. The user picks which layer is maximized; the other two get partial controls.
 
-- ⬜ **E1 Data model rewrite (foundation).** One record per chord (line, slot,
+- 🟡 **E1 Data model rewrite (foundation).** Step 1 done: `migrateToV4` in
+  `src/lib/music/timeline.ts` with tests (Dream On fixture round-trips). Next: wire
+  into load, then switch readers, then delete the mirrors. One record per chord (line, slot,
   startBeat, lengthBeats). Remove the copies on `line.chords` and the Arrange
   pattern blocks (116 reads in 15 files, ~80 lines of mirror syncing in
   `store/song.ts`). Section gets a length in bars. Migrate saved songs, recents,
@@ -77,8 +79,9 @@ cards. The user picks which layer is maximized; the other two get partial contro
   timecode label. Tapping it opens Record view on that clip.
 - ⬜ **E8 Latency compensation.** Estimate input latency, manual offset in settings,
   applied to clip starts and marker taps. New work (none exists).
-- ⬜ **E9 Audio stretch.** Pitch-preserving preview, offline bake on confirm. Needs a
-  WASM time-stretch library. New work.
+- ⬜ **E9 Audio stretch.** Pitch-preserving preview, offline bake on confirm, ±25% cap
+  with a warning, original kept for revert (also after reload). Needs a WASM
+  time-stretch library. New work.
 - ⬜ **E10 Time signature per section**, with the rescale/keep-beats prompt.
 - ⬜ **E7 Cleanup.** One chord toolbar (drop the older floating one), one takes
   list, remove Sort mode and the Arrange banner, remove BPM controls from the main
@@ -90,7 +93,7 @@ cards. The user picks which layer is maximized; the other two get partial contro
   moves audio; sections move around the audio by timecode.
 - 💬 **O3 — audio inside a section.** Lyric lines have no time, so in Lyrics view the
   strip marks the whole section. Chords view can be time-accurate.
-- 💬 **O4 — resize:** next section shifts later when this one grows, earlier when it shrinks (confirm wording; see spec).
+- ✅ **O4 resolved — resize:** next section shifts later when this one grows, earlier when it shrinks.
 - ✅ **O5 resolved — tempo change with audio:** dialog offers stretch (preview, then bake) or fix-the-grid.
 - ✅ **O6 resolved — markers** snap to the nearest beat with input-latency compensation, plus a fine nudge control.
 
