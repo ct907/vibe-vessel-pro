@@ -939,13 +939,11 @@ export function getLineChordsViaSSOT(section: Section, lineId: string): ChordAnc
 
 /**
  * Effective chord-row visibility for a section in Write and Record. Explicit
- * user choice (chordsVisible !== undefined) always wins; otherwise defaults to
- * visible when the section already has chord content, or is instrumental
- * (chord-only, so hiding would be nonsensical).
+ * user choice (chordsVisible !== undefined) always wins; otherwise chord rows
+ * are shown so the "add your chords here" target is always discoverable.
  */
 export function getSectionChordsVisible(section: Section): boolean {
-  if (section.chordsVisible != null) return section.chordsVisible;
-  return section.type === "instrumental" || section.chords.length > 0;
+  return section.chordsVisible ?? true;
 }
 
 /**
@@ -1448,7 +1446,7 @@ seed.section.chords = recomputeSectionChordsFromMirrors(seed.section, [seed.patt
 
 // History stacks live outside the reactive state so snapshots don't trigger re-renders.
 type CaretLoc = { sectionId: string; lineId: string; caret: number };
-type HistorySnapshot = { sections: Section[]; progression: PatternBlock[]; caret: CaretLoc | null };
+type HistorySnapshot = { sections: Section[]; progression: PatternBlock[]; caret: CaretLoc | null; keyRoot?: string };
 const undoStack: HistorySnapshot[] = [];
 const redoStack: HistorySnapshot[] = [];
 const HISTORY_LIMIT = 50;
@@ -1457,11 +1455,12 @@ const HISTORY_LIMIT = 50;
 // undo/redo can return the caret to where the edit happened.
 let lastCaret: CaretLoc | null = null;
 
-function snapshot(s: { sections: Section[]; progression: PatternBlock[] }): HistorySnapshot {
+function snapshot(s: { sections: Section[]; progression: PatternBlock[]; meta?: { keyRoot: string } }, withKey = false): HistorySnapshot {
   return {
     sections: JSON.parse(JSON.stringify(s.sections)),
     progression: JSON.parse(JSON.stringify(s.progression)),
     caret: lastCaret,
+    ...(withKey && s.meta ? { keyRoot: s.meta.keyRoot } : {}),
   };
 }
 
@@ -1479,14 +1478,14 @@ let historyGroupSnapshotted = false;
 let lastLineTextEdit: { key: string; at: number } | null = null;
 const LINE_TEXT_COALESCE_MS = 3000;
 
-function pushHistory(get: () => SongState) {
+function pushHistory(get: () => SongState, withKey = false) {
   lastLineTextEdit = null;
   if (historyGroupDepth > 0) {
     if (historyGroupSnapshotted) return;
     historyGroupSnapshotted = true;
   }
   const s = get();
-  undoStack.push(snapshot(s));
+  undoStack.push(snapshot(s, withKey));
   if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
   redoStack.length = 0;
 }
@@ -1561,7 +1560,9 @@ export const useSongStore = create<SongState>((rawSet, get) => {
 
   setTitle: (title) => set((s) => ({ meta: { ...s.meta, title } })),
   setDescription: (description) => set((s) => ({ meta: { ...s.meta, description } })),
-  setKey: (keyRoot, keyMode) => set((s) => {
+  setKey: (keyRoot, keyMode) => {
+    if (rootToPc(keyRoot) !== rootToPc(get().meta.keyRoot)) pushHistory(get, true);
+    return set((s) => {
     const semitones = (rootToPc(keyRoot) - rootToPc(s.meta.keyRoot) + 12) % 12;
     if (semitones === 0) return { meta: { ...s.meta, keyRoot, keyMode } };
     return {
@@ -1578,7 +1579,7 @@ export const useSongStore = create<SongState>((rawSet, get) => {
         chords: p.chords.map((c) => ({ ...c, chord: transposeChord(c.chord, semitones) })),
       })),
     };
-  }),
+  }); },
   setBpm: (bpm) => set((s) => ({ meta: { ...s.meta, bpm: Math.max(40, Math.min(220, bpm)) } })),
 
   setTimeSignature: (beatsPerBar, beatUnit) => set((s) => {
@@ -1607,7 +1608,7 @@ export const useSongStore = create<SongState>((rawSet, get) => {
     };
   }),
 
-  transposeSong: (semitones) => set((s) => ({
+  transposeSong: (semitones) => { pushHistory(get, true); return set((s) => ({
     meta: { ...s.meta, keyRoot: transposeKey(s.meta.keyRoot, semitones) },
     sections: s.sections.map((sec) => ({
       ...sec,
@@ -1620,7 +1621,7 @@ export const useSongStore = create<SongState>((rawSet, get) => {
       ...p,
       chords: p.chords.map((c) => ({ ...c, chord: transposeChord(c.chord, semitones) })),
     })),
-  })),
+  })); },
 
   // ---- sections ----
   addSection: (type = "verse", label) => {
@@ -3911,9 +3912,14 @@ export const useSongStore = create<SongState>((rawSet, get) => {
     lastLineTextEdit = null;
     const cur = get();
     const prev = undoStack.pop()!;
-    redoStack.push(snapshot(cur));
+    redoStack.push(snapshot(cur, prev.keyRoot !== undefined));
     if (redoStack.length > HISTORY_LIMIT) redoStack.shift();
-    set({ sections: prev.sections, progression: prev.progression, pendingCaret: prev.caret });
+    set({
+      sections: prev.sections,
+      progression: prev.progression,
+      pendingCaret: prev.caret,
+      ...(prev.keyRoot !== undefined ? { meta: { ...cur.meta, keyRoot: prev.keyRoot } } : {}),
+    });
     lastCaret = prev.caret;
     return true;
   },
@@ -3922,9 +3928,14 @@ export const useSongStore = create<SongState>((rawSet, get) => {
     lastLineTextEdit = null;
     const cur = get();
     const next = redoStack.pop()!;
-    undoStack.push(snapshot(cur));
+    undoStack.push(snapshot(cur, next.keyRoot !== undefined));
     if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
-    set({ sections: next.sections, progression: next.progression, pendingCaret: next.caret });
+    set({
+      sections: next.sections,
+      progression: next.progression,
+      pendingCaret: next.caret,
+      ...(next.keyRoot !== undefined ? { meta: { ...cur.meta, keyRoot: next.keyRoot } } : {}),
+    });
     lastCaret = next.caret;
     return true;
   },

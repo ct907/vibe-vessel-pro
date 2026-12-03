@@ -1,14 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Pencil } from "lucide-react";
 import { LyricsTab } from "@/components/lyrics/LyricsTab";
 import type { TabName } from "@/store/ui";
 import { useTakesStore } from "@/store/takes";
-import { useSongStore } from "@/store/song";
 import { useOnboardingStore } from "@/store/onboarding";
 import { AnchoredCoachMark } from "@/components/onboarding/OnboardingCoachMark";
 import { useIsDesktop } from "@/hooks/use-mobile";
-import { EmptyTapCard } from "@/components/common/EmptyTapCard";
 import { RecordingsStrip } from "./RecordingsStrip";
 import { WriteStickyBar, requestStickyBarRecording, focusLyricLine } from "./WriteStickyBar";
 
@@ -29,25 +26,17 @@ interface Props {
  */
 export function WriteMode({ sortMode, onSwitchTab, showOnboarding }: Props) {
   const recordingsEmpty = useTakesStore((s) => s.takes.length === 0);
-  const lyricsEmpty = useSongStore(
-    (s) =>
-      s.sections.every((sec) => sec.lines.every((l) => l.text.trim() === "")) &&
-      s.sections.every((sec) => sec.chords.length === 0),
-  );
 
   const [recRevealed, setRecRevealed] = useState(false);
-  const [lyricsRevealed, setLyricsRevealed] = useState(false);
   const isDesktop = useIsDesktop();
   const tapVerb = isDesktop ? "Click" : "Tap";
 
   const showRecordings = !recordingsEmpty || recRevealed;
-  const showLyrics = !lyricsEmpty || lyricsRevealed;
 
   const onboarding = useOnboardingStore();
   const canCoach = onboarding.enabled && showOnboarding && onboarding.globalPhase === 2;
   const recordButtonRef = useRef<HTMLButtonElement | null>(null);
   const recStripRef = useRef<HTMLDivElement | null>(null);
-  const lyricsCardRef = useRef<HTMLButtonElement | null>(null);
 
   // Capture walkthrough: once recording is rolling, move from the record prompt
   // to the "your take lives here" callout.
@@ -80,7 +69,6 @@ export function WriteMode({ sortMode, onSwitchTab, showOnboarding }: Props) {
       setRecRevealed(true);
       requestStickyBarRecording();
     } else if (capture === "lyrics") {
-      setLyricsRevealed(true);
       focusLyricLine();
     }
     const next = new URLSearchParams(searchParams);
@@ -100,27 +88,13 @@ export function WriteMode({ sortMode, onSwitchTab, showOnboarding }: Props) {
 
       {/* Right column — lyrics (3 of 5), centred until there are recordings */}
       <div className={showRecordings ? "md:col-span-3 min-w-0" : "md:col-span-3 md:col-start-2 min-w-0"}>
-        {showLyrics ? (
-          <LyricsTab sortMode={sortMode} onSwitchTab={onSwitchTab} showOnboarding={showOnboarding} />
-        ) : (
-          <EmptyTapCard
-            anchorRef={lyricsCardRef}
-            icon={<Pencil className="h-6 w-6" strokeWidth={1.75} />}
-            label="Write Lyrics"
-            hint={`${tapVerb} to start typing`}
-            onClick={() => {
-              setLyricsRevealed(true);
-              focusLyricLine();
-              revealLyricsForTour();
-            }}
-          />
-        )}
+        <LyricsTab sortMode={sortMode} onSwitchTab={onSwitchTab} showOnboarding={showOnboarding} />
       </div>
 
       <WriteStickyBar
         recordButtonRef={recordButtonRef}
         onRecordStart={() => setRecRevealed(true)}
-        onEditorAction={() => { setLyricsRevealed(true); revealLyricsForTour(); }}
+        onEditorAction={revealLyricsForTour}
       />
 
       {canCoach && onboarding.captureStep === 1 && !showRecordings && onboarding.dismissedKey !== "capture-1" && (
@@ -140,17 +114,8 @@ export function WriteMode({ sortMode, onSwitchTab, showOnboarding }: Props) {
           message="Your takes live here — tap the ★ to mark your favourite."
           arrowSide="top"
           actionLabel="Next"
-          onAction={() => onboarding.setCaptureStep(3)}
+          onAction={revealLyricsForTour}
           onDismiss={() => onboarding.dismissCoachMark("capture-2")}
-        />
-      )}
-      {canCoach && onboarding.captureStep === 3 && !showLyrics && onboarding.dismissedKey !== "capture-3" && (
-        <AnchoredCoachMark
-          anchorRef={lyricsCardRef}
-          step="5/13"
-          message={`${tapVerb} Write Lyrics to open the editor.`}
-          arrowSide="top"
-          onDismiss={() => onboarding.dismissCoachMark("capture-3")}
         />
       )}
     </div>

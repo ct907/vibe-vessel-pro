@@ -1,0 +1,167 @@
+# UX Task List — Lyrics & Chords Friction
+
+Source: `docs/ux-test-2026-12-friction.md` (findings) plus the design decisions made
+in discussion. Goal: **fewest taps, clear signifiers, no ambiguity** for
+(1) writing lyrics, (2) revising lyrics, (3) adding chords, (4) changing/testing
+progressions.
+
+Legend: ⬜ todo · 🟡 in progress · ✅ done · 💬 needs discussion
+Check this file before starting UX work. Tick items off and add new decisions here.
+
+---
+
+## A. Quick wins (decided)
+
+- ✅ **A1 Chord row on by default.** `getSectionChordsVisible` (`store/song.ts`) returns
+  true unless the user hid it. A section the user hid stays hidden. (Report 3.2)
+- ✅ **A2 New song opens straight into writing.** Remove the "Write Lyrics" empty card.
+  Show Verse 1 with one line, placeholder "Start writing…", caret already focused.
+  Verify on a real iPhone that the keyboard opens (report 1.3).
+- ✅ **A3 Tutorial off by default.** Keep "Turn on Tutorial" in the menu and add
+  "Show me around" on the Help page (done; the persisted store key was bumped to v3 so
+  everyone starts with it off). Still open: return focus to the lyric line after
+  Skip (report 1.1).
+- ✅ **A4 Bug: Undo after transpose undoes two steps.** Enter C Am F G, transpose +2,
+  Undo → C Am F. The last chord add and the transpose are merged into one undo
+  step. Add a regression test. (Report 4.2)
+- ✅ **A5 Chord Edit suggestions are in-key alternatives**, not variations of the same
+  chord (Em, F, Dm… for Am in C). Label the action **Replace**. Preview in
+  context (previous → candidate → next). (Report 4.1)
+
+## B. Section & block model (decided, details in discussion)
+
+- ⬜ **B1 Section look.** Remove the saturated grey/tinted header. One light tint
+  fill for the whole section (header + lines), from the section colour; default
+  is a very light paper shade. Replace the ♪ icon with a **drag handle** that
+  reorders the section.
+- ⬜ **B2 Add after the focused section.** The Add action inserts the new section
+  after the section that holds the caret, or at the end if none. The active section
+  gets a subtle **blue** highlight so the landing spot is visible. No implicit
+  splitting of a section.
+- ⬜ **B3 `/` menu (keyboard).** On an empty line, `/` opens a menu at the caret:
+  ↑/↓ to move, Enter to commit, or type to filter ("chorus"); an unmatched name
+  becomes a custom section. Keyboard only; mobile uses the toolbar.
+- ⬜ **B4 Rename "Add Lyrics Section" → "Add".** It expands into a toolbar with the
+  section types, and leaves room for other things later.
+- ⬜ **B5 Floating toolbar: one Add + one Edit.** Edit shows what it targets by a
+  **blue highlight** on the section / selected lines / chord, not by text. Move the section ⋮ menu items
+  (move, change type, duplicate, colour, key change, sound, delete) into the Edit
+  side of the toolbar. Trial it and compare with the menu. Toolbar buttons must not
+  steal focus from the lyric field. (Report 3.4, 3.5)
+- ⬜ **B6 Explicit "Split section here"** as its own item, never implied by Add.
+
+## E. Views rework — replaces Arrange mode (decided, not built)
+
+Context: writers may record first and write later, and nobody uses Arrange's chord
+blocks. One song, three layers (lyrics, chords, audio), shown on the same section
+cards. The user picks which layer is maximized; the other two get partial controls.
+
+- 🟡 **E1 Data model rewrite (foundation).** Step 1 done: `migrateToV4` in
+  `src/lib/music/timeline.ts` with tests (Dream On fixture, v2 and v1 files). Next: wire
+  into load, then switch readers, then delete the mirrors. One record per chord (line, slot,
+  startBeat, lengthBeats). Remove the copies on `line.chords` and the Arrange
+  pattern blocks (116 reads in 15 files, ~80 lines of mirror syncing in
+  `store/song.ts`). Section gets a length in bars. Migrate saved songs, recents,
+  zip backups and Drive projects. Existing chord-conservation tests stay green.
+- ⬜ **E2 View switcher: Lyrics · Chords · Record** replaces "Write and Record /
+  Arrange". Landing "Write" opens Lyrics, "Record" opens Record, "Jam" stays.
+- ⬜ **E3 Lyrics view** = today's Write. Notes stay a child of the section and are
+  **only visible in this view**. The per-section Chords toggle goes away (chord row
+  is always the partial layer). Partial chord controls: add by typing, in-key swap,
+  delete, move.
+- ⬜ **E4 Chords view.** Chord row maximized: beat length, drag-resize, JAM, Browse
+  progressions, Spice, Format chords, octave/bass, sound for this section, key
+  change, add bar. Lyrics shown dim as reference.
+- ⬜ **E5 Record view.** Multitrack editor (tracks, clips, takes, overdub, section
+  ruler). Takes list lives here only.
+- ⬜ **E6 Audio layer in Lyrics/Chords.** Audio keeps its timeline position. Each
+  section card shows the clips that cross it as a layer, with a small start–end
+  timecode label. Tapping it opens Record view on that clip.
+- ⬜ **E8 Latency compensation.** Estimate input latency, manual offset in settings,
+  applied to clip starts and marker taps. New work (none exists).
+- ⬜ **E9 Audio stretch.** Pitch-preserving preview, offline bake on confirm, ±25% cap
+  with a warning, original kept for revert (also after reload). Needs a WASM
+  time-stretch library. New work.
+- ⬜ **E10 Time signature per section**, with the rescale/keep-beats prompt.
+- ⬜ **E7 Cleanup.** One chord toolbar (drop the older floating one), one takes
+  list, remove Sort mode and the Arrange banner, remove BPM controls from the main
+  menu, move Sound and background pattern into Menu → Appearance / Chords view.
+- ✅ **O1 resolved — master clock is seconds.** BPM and time signature convert beats
+  to seconds. They must be set before recording; if not set, Record opens a tap-tempo
+  dialog first.
+- ✅ **O2 resolved — sections are bookmarks.** Moving or resizing a section never
+  moves audio; sections move around the audio by timecode.
+- 💬 **O3 — audio inside a section.** Lyric lines have no time, so in Lyrics view the
+  strip marks the whole section. Chords view can be time-accurate.
+- ✅ **O4 resolved — resize:** next section shifts later when this one grows, earlier when it shrinks.
+- ✅ **O5 resolved — tempo change with audio:** dialog offers stretch (preview, then bake) or fix-the-grid.
+- ✅ **O6 resolved — markers** snap to the nearest beat with input-latency compensation, plus a fine nudge control.
+
+Spec for E1: `docs/data-model-spec.md` (draft).
+
+### Revised build order
+
+1. B1 section look + drag handle (independent of the rest).
+2. E1 data model rewrite, in steps: spec → loader/migration → switch readers →
+   delete mirrors. No visible change until it's done.
+3. E2 view switcher with E3 and E5 (mostly existing screens moved), then E4.
+4. E6 audio layer once O1 to O3 are settled.
+5. B2/B4/B5 Add/Edit toolbar per view, B3 `/` menu.
+6. C1 to C3 row selection and move flow (simpler after E1: a line and its chords
+   are one set of records).
+7. E7 cleanup, D-items.
+
+## C. Multi-line selection and moving lines (decided, details in discussion)
+
+- ⬜ **C1 Row selection (Notion-style block selection).** Inside a line, normal text
+  selection. Esc or dragging past the edge selects whole lines; Shift+↑/↓ extends;
+  on mobile long-press then tap more. Lines and chord rows are selected as pairs
+  (line A, chord A, line B, chord B).
+- ⬜ **C2 Typed clipboard.** Cut, copy and paste lyrics only, chords only, or both,
+  so chords can be separated from their lines and the reverse. Pasting **both**
+  inserts new lines after the target line.
+- ⬜ **C3 Move lines flow.** Section menu → select lines with checkboxes → "Move" →
+  scroll to the destination → tap a row's drop zone → the lines land after it.
+  Needs a "top of section" drop target. (Report 2.1)
+
+## D. From the report, not yet discussed
+
+- 💬 **D1 Chords aren't tied to words** (chords sit on a fixed grid). Biggest
+  ambiguity in the app. (Report 3.1)
+- ⬜ **D2 Chord chips are 19×28 px.** Enlarge the hit area to ≥44 px. (Report 3.3)
+- ⬜ **D3 Chord picker labels.** "Line" not "Block". Label Octave and Bass. One Add
+  button in JAM. Show the line's existing chords in JAM. Same exit button (Done)
+  in both modes. Go to the next line after Add. (Report 3.4, 3.5)
+- ⬜ **D4 Spice reachable from Write** (chip action bar and section menu), not only
+  from Arrange. (Report 4.3)
+- ⬜ **D5 Key vs Transpose wording.** Apply live, no "Save Settings", hint "Moves all
+  chords". (Report 4.4)
+- ⬜ **D6 Arrange leftovers.** "Lyrics tab" wording in the banner. The sticky bar
+  covers the chord cells. (Report 4.5)
+- ⬜ **D7 Small ones.** Label the "ab" rhyme button (2.2). Landing tagline wraps to a
+  stray "." at 390 px. Paste leaves a trailing empty line (2.4). ↑/↓ between lines
+  (2.3).
+- ⬜ **D8 Coach marks** cover the Song Title field when the tutorial is on (1.1).
+
+## Decisions log
+
+| Date | Decision |
+|---|---|
+| 2026-12-03 | Add inserts after the focused section; splitting is a separate explicit action |
+| 2026-12-03 | `/` menu is for keyboards; mobile uses the Add toolbar |
+| 2026-12-03 | Moving lines uses select-with-checkbox, then tap a drop zone (not long-press drag) |
+| 2026-12-03 | Chord alternatives are in-key, not variations of the same chord |
+| 2026-12-03 | Paste inserts both (lines + chords) as new lines after the target line |
+| 2026-12-03 | Edit target is shown with a blue highlight, not text |
+| 2026-12-03 | Build the move-lines flow first, then judge signifiers/hints from use |
+| 2026-12-03 | Arrange mode is replaced by three views: Lyrics, Chords, Record; the user picks one to maximize |
+| 2026-12-03 | Audio keeps its timeline position and shows as a layer across sections, with start/end timecode |
+| 2026-12-03 | Notes are a child of the section and exist only in Lyrics view |
+| 2026-12-03 | Chord data is rewritten to one record per chord, whichever UI is built |
+| 2026-12-03 | Master clock is seconds; BPM/time signature must be set before recording (tap-tempo dialog if unset) |
+| 2026-12-03 | Sections are bookmarks on the clock; moving/resizing a section never moves audio |
+| 2026-12-03 | Tempo gate also shows time signature (optional, default 4/4); per-section time signature allowed, clock stays seconds |
+| 2026-12-03 | Tempo change with audio: stretch with preview, bake on confirm (plus "fix the grid" option) |
+| 2026-12-03 | Markers snap to nearest beat with latency compensation; fine nudge for manual sync |
+| 2026-12-03 | Time signature change offers rescale or keep-beats for chords |
+| 2026-12-03 | Chord row visible by default; tutorial opt-in; new song starts with "Start writing…" |

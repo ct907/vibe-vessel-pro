@@ -35,7 +35,7 @@ interface OnboardingState {
 export const useOnboardingStore = create<OnboardingState>()(
   persist(
     (set, get) => ({
-      enabled: true,
+      enabled: false,
       globalPhase: 0,
       captureStep: 0,
       lyricsStep: 0,
@@ -74,6 +74,6 @@ export const useOnboardingStore = create<OnboardingState>()(
         });
       },
     }),
-    { name: "felt:onboarding:v2" },
+    { name: "felt:onboarding:v3" },
   ),
 );
