@@ -146,10 +146,8 @@ Spec for E1: `docs/data-model-spec.md` (draft).
   chords". (Report 4.4)
 - ⬜ **D6 Arrange leftovers.** "Lyrics tab" wording in the banner. The sticky bar
   covers the chord cells. (Report 4.5)
-- ⬜ **D7 Small ones.** Label the "ab" rhyme button (2.2). Landing tagline wraps to a
-  stray "." at 390 px. Paste leaves a trailing empty line (2.4). ↑/↓ between lines
-  (2.3).
-- ⬜ **D8 Coach marks** cover the Song Title field when the tutorial is on (1.1).
+- ✅ **D7 Small ones.** "Rhymes" button is labelled; the tagline dots stay with their chips; paste drops the trailing empty line. ↑/↓ already move between lines at the line edge, so that stays.
+- ✅ **D8 Coach marks** drop below their anchor instead of covering the Song Title field.
 
 ## Decisions log
 

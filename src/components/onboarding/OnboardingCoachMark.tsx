@@ -141,6 +141,7 @@ export function AnchoredCoachMark({
 }) {
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const [ready, setReady] = useState(false);
+  const [flipped, setFlipped] = useState(false);
   const markSizeRef = useRef<{ w: number; h: number } | null>(null);
   const markWrapperRef = useRef<HTMLDivElement | null>(null);
 
@@ -179,8 +180,12 @@ export function AnchoredCoachMark({
       if (r.width === 0 && r.height === 0) return;
       const ms = markSizeRef.current;
       let top: number;
-      if (anchorEdge === "top") {
-        const h = ms?.h ?? 0;
+      const titleBottom = document.querySelector<HTMLElement>('[placeholder="Song Title"]')?.getBoundingClientRect().bottom ?? 0;
+      const h = ms?.h ?? 0;
+      // Above the anchor would sit on the Song Title field, so go below it instead.
+      const flip = anchorEdge === "top" && !!ms && r.top - h - gap < titleBottom + PAD && r.top > titleBottom;
+      setFlipped((prev) => (prev === flip ? prev : flip));
+      if (anchorEdge === "top" && !flip) {
         top = r.top - h - gap;
       } else {
         top = r.bottom + gap;
@@ -231,7 +236,7 @@ export function AnchoredCoachMark({
         visibility: visible ? "visible" : "hidden",
       }}
     >
-      <OnboardingCoachMark {...markProps} />
+      <OnboardingCoachMark {...markProps} arrowSide={flipped && markProps.arrowSide === "bottom" ? "top" : markProps.arrowSide} />
     </div>,
     document.body,
   );

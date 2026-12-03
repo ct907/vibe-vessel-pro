@@ -632,12 +632,13 @@ function LineRow({
           <button
             onMouseDown={(e) => e.preventDefault()}
             onClick={onRhymeOpen}
-            className="absolute right-1 top-1/2 -translate-y-1/2 h-6 w-6 flex items-center justify-center rounded z-10"
+            className="absolute right-1 top-1/2 -translate-y-1/2 h-6 px-1.5 gap-1 flex items-center justify-center rounded z-10 text-[11px] font-semibold"
             style={{ background: "var(--paper-card)", boxShadow: "var(--shadow-sculpt-cream-rest)", color: "var(--cocoa)" }}
             tabIndex={-1}
             aria-label="Find rhymes"
           >
             <WholeWord className="h-3.5 w-3.5" />
+            Rhymes
           </button>
         )}
         <textarea
@@ -660,7 +661,7 @@ function LineRow({
             const ta = lyricInputRef.current;
             const selStart = ta?.selectionStart ?? line.text.length;
             const selEnd = ta?.selectionEnd ?? selStart;
-            const segments = text.replace(/\r\n?/g, "\n").split("\n");
+            const segments = text.replace(/\r\n?/g, "\n").replace(/\n+$/, "").split("\n");
             // One grouped undo for the whole multi-line paste.
             withHistoryGroup(() => {
               const cur = line.text;
@@ -817,7 +818,7 @@ function LineRow({
           placeholder={line._isChordOverflow ? "…continued — type to make this its own line" : isBlankSongFirstLine ? "Start writing…" : "Write your lyric line…"}
           className={cn(
             "w-full min-h-[1.875rem] bg-transparent border-0 outline-none resize-none overflow-hidden font-display type-body leading-[1.875rem] text-foreground placeholder:italic placeholder:text-muted-foreground/60 dark:placeholder:opacity-40 px-1 ml-1 break-words",
-            isFocused && "pr-8",
+            isFocused && "pr-20",
           )}
         />
         {slashMenu && (
