@@ -51,7 +51,7 @@ describe("contextual chord actions", () => {
     expect(labels).toEqual(["Record voice", "Edit section", "Add section"]);
   });
 
-  it("tapping a chord shows Edit, Move, Select and Delete under it", () => {
+  it("tapping a chord shows Edit, Move, Select, Spice and Delete under it", () => {
     const [id] = renderWithChords("C");
     expect(screen.queryByRole("toolbar", { name: "Chord actions" })).toBeNull();
     fireEvent.click(chipButton(id));
@@ -61,6 +61,7 @@ describe("contextual chord actions", () => {
       "Edit",
       "Move",
       "Select",
+      "Spice",
       "Delete",
     ]);
   });
