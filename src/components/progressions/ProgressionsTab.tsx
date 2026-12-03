@@ -65,6 +65,7 @@ import { playChord } from "@/lib/music/audio";
 import { ChordSymbol, transposeChord } from "@/lib/music/chords";
 import { computeEffectiveOffsets } from "@/lib/music/keyChange";
 import { cn } from "@/lib/utils";
+import { SectionDragHandle } from "@/components/section/SectionDragHandle";
 import { SectionAudioStrip } from "@/components/section/SectionAudioStrip";
 import { sectionTintStyle, SectionColorPicker, SECTION_COLOR_KEYS } from "@/components/section/SectionColorPicker";
 import { KeyChangeSticker } from "@/components/section/KeyChangeSticker";
@@ -893,7 +894,6 @@ interface SectionGroupProps {
   onRequestDeleteBlock: (patternId: string) => void;
   onEditChordOpen: (patternId: string, chordId: string) => void;
   /** When true: hide block counter & delete; show up/down reorder arrows. */
-  sortMode?: boolean;
   onMoveSection?: (id: string, direction: -1 | 1) => void;
   activeChordId: string | null;
   onSetActiveChordId: (id: string | null) => void;
@@ -925,7 +925,6 @@ function SectionGroup({
   onRequestDeleteSection,
   onRequestDeleteBlock,
   onEditChordOpen,
-  sortMode,
   onMoveSection,
   activeChordId,
   onSetActiveChordId,
@@ -1016,17 +1015,17 @@ function SectionGroup({
       ref={cardRef}
       data-section-id={sectionId}
       style={{ ...sectionTintStyle(section?.color, theme === "dark" ? 0.175 : 0.35), backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)" }}
-      className={cn("noise-texture-surface rounded-xl px-2 py-4 space-y-3 transition-shadow")}
+      className={cn("noise-texture-surface rounded-xl px-2 py-4 space-y-3 transition-shadow data-[drop-target]:ring-2 data-[drop-target]:ring-[color:var(--primary)]")}
     >
       {/* Section header — Notes sits in its row on desktop, a second row on mobile */}
       <div
         className="px-3 rounded-xl"
       >
-      <div className="flex items-center gap-2 h-12">
+      <div className="flex items-center gap-1 h-12">
+        <SectionDragHandle sectionId={sectionId} />
         <button
           type="button"
           onClick={() => toggleSectionCollapsed(sectionId)}
-          disabled={sortMode}
           aria-expanded={!collapsed}
           aria-label={collapsed ? "Expand section" : "Collapse section"}
           title={collapsed ? "Expand section" : "Collapse section"}
@@ -1048,7 +1047,7 @@ function SectionGroup({
             className={cn("h-3.5 w-3.5 shrink-0 transition-transform", collapsed && "-rotate-90")}
           />
         </button>
-        {section?.type === "custom" && !sortMode && (
+        {section?.type === "custom" && (
           <Button
             size="icon"
             variant="ghost"
@@ -1059,7 +1058,7 @@ function SectionGroup({
             <Pencil className="h-3.5 w-3.5" />
           </Button>
         )}
-        {!sortMode && !isFirstSection && (
+        {!isFirstSection && (
           <KeyChangeSticker
             sectionId={sectionId}
             effectiveOffset={effectiveOffset}
@@ -1068,32 +1067,6 @@ function SectionGroup({
             onCancelInitial={() => setPendingKeyChange(false)}
           />
         )}
-        {sortMode ? (
-          <div className="ml-auto flex items-center gap-1">
-            <Button
-              size="icon"
-              variant="outline"
-              className="h-8 w-8"
-              onClick={() => onMoveSection?.(sectionId, -1)}
-              disabled={index === 0}
-              aria-label="Move section up"
-              title="Move section up"
-            >
-              <ArrowUp className="h-4 w-4" />
-            </Button>
-            <Button
-              size="icon"
-              variant="outline"
-              className="h-8 w-8"
-              onClick={() => onMoveSection?.(sectionId, 1)}
-              disabled={index >= totalSections - 1}
-              aria-label="Move section down"
-              title="Move section down"
-            >
-              <ArrowDown className="h-4 w-4" />
-            </Button>
-          </div>
-        ) : (
           <div className="ml-auto flex items-center gap-2">
             <button
               type="button"
@@ -1232,7 +1205,6 @@ function SectionGroup({
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-        )}
       </div>
       </div>
 
@@ -1432,7 +1404,6 @@ function SectionGroup({
 }
 
 interface ProgressionsTabProps {
-  sortMode?: boolean;
   onSwitchTab?: (t: "lyrics" | "chords" | "progressions" | "recordings" | "voicekey") => void;
   showOnboarding?: boolean;
 }
@@ -1448,7 +1419,7 @@ function ProgressionsDndRegistrar() {
   return null;
 }
 
-export function ProgressionsTab({ sortMode = false, onSwitchTab: _onSwitchTab, showOnboarding = true }: ProgressionsTabProps) {
+export function ProgressionsTab({ onSwitchTab: _onSwitchTab, showOnboarding = true }: ProgressionsTabProps) {
   const {
     progression,
     sections,
@@ -2148,18 +2119,13 @@ export function ProgressionsTab({ sortMode = false, onSwitchTab: _onSwitchTab, s
       ref={progressionsRootRef}
       onClick={(e) => { if (e.target === e.currentTarget) setActiveChordId(null); }}
     >
-      <div className="flex items-center gap-2">
-        <p className="text-xs text-muted-foreground flex-1">
-          Each section can hold multiple pattern blocks. Adding a chord here also drops it into the matching section in
-          the Lyrics tab.
-        </p>
+      <div className="flex items-center justify-end gap-2">
         <Button
           size="sm"
           variant="outline"
           onClick={() => setAllSectionsCollapsed(!allCollapsed)}
           aria-label={allCollapsed ? "Expand all sections" : "Collapse all sections"}
           title={allCollapsed ? "Expand all sections" : "Collapse all sections"}
-          disabled={sortMode}
         >
           {allCollapsed ? <ChevronsUpDown className="h-4 w-4" /> : <ChevronsDownUp className="h-4 w-4" />}
           <span className="hidden sm:inline">{allCollapsed ? "Expand all" : "Collapse all"}</span>
@@ -2186,7 +2152,6 @@ export function ProgressionsTab({ sortMode = false, onSwitchTab: _onSwitchTab, s
           onRequestDeleteBlock={requestDeleteBlock}
           onEditChordOpen={openChordEditor}
           onChordClick={handleChordClick}
-          sortMode={sortMode}
           onMoveSection={handleAnimatedMoveSection}
           activeChordId={activeChordId}
           onSetActiveChordId={setActiveChordId}

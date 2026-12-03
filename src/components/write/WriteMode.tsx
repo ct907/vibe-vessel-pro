@@ -9,7 +9,6 @@ import { useIsDesktop } from "@/hooks/use-mobile";
 import { WriteStickyBar, requestStickyBarRecording, focusLyricLine } from "./WriteStickyBar";
 
 interface Props {
-  sortMode: boolean;
   onSwitchTab: (t: TabName) => void;
   showOnboarding: boolean;
 }
@@ -23,7 +22,7 @@ interface Props {
  * pressed. The lyrics area starts as a dashed tap card while empty; tapping it
  * reveals the editor with the caret ready in the first line.
  */
-export function WriteMode({ sortMode, onSwitchTab, showOnboarding }: Props) {
+export function WriteMode({ onSwitchTab, showOnboarding }: Props) {
   const recordingsEmpty = useTakesStore((s) => s.takes.length === 0);
 
   const [recRevealed, setRecRevealed] = useState(false);
@@ -81,7 +80,7 @@ export function WriteMode({ sortMode, onSwitchTab, showOnboarding }: Props) {
   return (
     <div className="flex flex-col gap-4 md:grid md:grid-cols-5 md:items-start md:gap-6">
       <div className="md:col-span-3 md:col-start-2 min-w-0">
-        <LyricsTab sortMode={sortMode} onSwitchTab={onSwitchTab} showOnboarding={showOnboarding} />
+        <LyricsTab onSwitchTab={onSwitchTab} showOnboarding={showOnboarding} />
       </div>
 
       <WriteStickyBar

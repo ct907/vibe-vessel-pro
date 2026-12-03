@@ -70,7 +70,6 @@ import {
   Type,
   WholeWord,
   Music2,
-  GripVertical,
   KeyRound,
   Mic,
   Play,
@@ -82,6 +81,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ConfirmDeleteDialog } from "@/components/common/ConfirmDeleteDialog";
+import { SectionDragHandle } from "@/components/section/SectionDragHandle";
 import { SectionAudioStrip } from "@/components/section/SectionAudioStrip";
 import { dropSelectedLines, copyLines, cutLines, deleteLines, pasteLines } from "@/lib/line-clipboard";
 import { sectionTintStyle, SectionColorPicker, SECTION_COLOR_KEYS } from "@/components/section/SectionColorPicker";
@@ -923,7 +923,6 @@ interface SectionCardProps {
   /** Line whose chord row was last tapped, if it's in this section. */
   focusedChordLineId?: string;
   onChordRowFocus: (lineId: string) => void;
-  sortMode?: boolean;
   onMoveSection?: (id: string, direction: -1 | 1) => void;
   /** Tab-level active chord for X chip (one across all sections). */
   activeChordId: string | null;
@@ -950,7 +949,6 @@ function SectionCard({
   onEditProgChord,
   focusedChordLineId,
   onChordRowFocus,
-  sortMode,
   onMoveSection,
   activeChordId,
   onSetActiveChordId,
@@ -970,7 +968,6 @@ function SectionCard({
     updateSection,
     removeSection,
     duplicateSection,
-    reorderSection,
     toggleSectionCollapsed,
     upsertChordAt,
     setSectionComment,
@@ -1129,46 +1126,10 @@ function SectionCard({
         className="px-3 rounded-xl select-none [-webkit-touch-callout:none] [-webkit-user-select:none]"
       >
       <div className="flex items-center gap-1 h-12">
-        <button
-          type="button"
-          aria-label="Drag to reorder section"
-          title="Drag to reorder section"
-          className="inline-flex h-11 w-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-[color:var(--ink-soft)] active:cursor-grabbing"
-          onPointerDown={(e) => {
-            e.preventDefault();
-            const handle = e.currentTarget;
-            handle.setPointerCapture(e.pointerId);
-            let target: HTMLElement | null = null;
-            const mark = (el: HTMLElement | null) => {
-              target?.removeAttribute("data-drop-target");
-              target = el;
-              target?.setAttribute("data-drop-target", "");
-            };
-            const move = (ev: PointerEvent) => {
-              const hit = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>("[data-section-id]") ?? null;
-              mark(hit && hit.dataset.sectionId !== section.id ? hit : null);
-            };
-            const up = () => {
-              handle.removeEventListener("pointermove", move);
-              handle.removeEventListener("pointerup", up);
-              handle.removeEventListener("pointercancel", up);
-              const toId = (target as HTMLElement | null)?.dataset.sectionId;
-              mark(null);
-              if (!toId) return;
-              const to = useSongStore.getState().sections.findIndex((x) => x.id === toId);
-              if (to >= 0) reorderSection(section.id, to);
-            };
-            handle.addEventListener("pointermove", move);
-            handle.addEventListener("pointerup", up);
-            handle.addEventListener("pointercancel", up);
-          }}
-        >
-          <GripVertical className="h-4 w-4" />
-        </button>
+        <SectionDragHandle sectionId={section.id} />
         <button
           type="button"
           onClick={() => toggleSectionCollapsed(section.id)}
-          disabled={sortMode}
           aria-expanded={!section.collapsed}
           aria-label={section.collapsed ? "Expand section" : "Collapse section"}
           title={section.collapsed ? "Expand section" : "Collapse section"}
@@ -1190,7 +1151,7 @@ function SectionCard({
           />
         </button>
 
-        {section.type === "custom" && !sortMode && (
+        {section.type === "custom" && (
           <Button
             size="icon"
             variant="ghost"
@@ -1202,7 +1163,7 @@ function SectionCard({
           </Button>
         )}
 
-        {!sortMode && !isFirstSection && (
+        {!isFirstSection && (
           <KeyChangeSticker
             sectionId={section.id}
             effectiveOffset={effectiveOffset}
@@ -1212,32 +1173,8 @@ function SectionCard({
           />
         )}
 
-        {!sortMode && !isMobile && sectionToggles}
+        {!isMobile && sectionToggles}
 
-        {sortMode ? (
-          <div className="ml-auto flex items-center gap-1">
-            <Button
-              size="icon"
-              variant="outline"
-              className="h-8 w-8"
-              onClick={() => onMoveSection?.(section.id, -1)}
-              disabled={index === 0}
-              aria-label="Move section up"
-            >
-              <ArrowUp className="h-4 w-4" />
-            </Button>
-            <Button
-              size="icon"
-              variant="outline"
-              className="h-8 w-8"
-              onClick={() => onMoveSection?.(section.id, 1)}
-              disabled={index >= total - 1}
-              aria-label="Move section down"
-            >
-              <ArrowDown className="h-4 w-4" />
-            </Button>
-          </div>
-        ) : (
           <div className="ml-auto flex items-center gap-2">
             <button
               type="button"
@@ -1426,10 +1363,9 @@ function SectionCard({
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-        )}
 
       </div>
-      {!sortMode && isMobile && <div className="flex items-center gap-2 pb-2">{sectionToggles}</div>}
+      {isMobile && <div className="flex items-center gap-2 pb-2">{sectionToggles}</div>}
       </div>
 
       <div className="empty:hidden mt-1 px-1"><SectionAudioStrip sectionId={section.id} /></div>
@@ -1641,12 +1577,11 @@ function SectionCard({
 // =============================================================================
 
 interface LyricsTabProps {
-  sortMode?: boolean;
   onSwitchTab?: (t: "lyrics" | "chords" | "progressions" | "recordings" | "voicekey") => void;
   showOnboarding?: boolean;
 }
 
-export function LyricsTab({ sortMode = false, onSwitchTab, showOnboarding = true }: LyricsTabProps) {
+export function LyricsTab({ onSwitchTab, showOnboarding = true }: LyricsTabProps) {
   const {
     sections,
     upsertChordAt,
@@ -2608,7 +2543,6 @@ export function LyricsTab({ sortMode = false, onSwitchTab, showOnboarding = true
             }
             pasteMode={pasteMode}
             onPasteAtSlot={(lineId, slot) => handlePasteAtSlot(sec.id, lineId, slot)}
-            sortMode={sortMode}
             onMoveSection={(id, direction) => moveSection(id, direction)}
             focusedLineId={focusedLineInfo?.sectionId === sec.id ? focusedLineInfo.lineId : undefined}
             onLineTextFocus={(lineId) => handleLineTextFocus(sec.id, lineId)}

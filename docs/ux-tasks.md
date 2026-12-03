@@ -90,7 +90,8 @@ cards. The user picks which layer is maximized; the other two get partial contro
   with a warning, original kept for revert (also after reload). Needs a WASM
   time-stretch library. New work.
 - ⬜ **E10 Time signature per section**, with the rescale/keep-beats prompt.
-- ⬜ **E7 Cleanup.** One chord toolbar (drop the older floating one), one takes
+- 🟡 **E7 Cleanup.** Done: Sort mode removed (the grip handle replaces it, with edge auto-scroll, in both Lyrics and Chords views), Arrange banner text removed, Tempo block removed from the main menu (the Key·Time·BPM pill has it), Chords view opens straight into the editor (no "Add Chords" card). Still open: one chord toolbar, moving Sound and background pattern into Appearance / Chords view.
+  Original item: One chord toolbar (drop the older floating one), one takes
   list, remove Sort mode and the Arrange banner, remove BPM controls from the main
   menu, move Sound and background pattern into Menu → Appearance / Chords view.
 - ✅ **O1 resolved — master clock is seconds.** BPM and time signature convert beats
