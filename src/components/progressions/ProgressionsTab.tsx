@@ -388,7 +388,7 @@ function PatternBlock({
     >
       <div className="flex items-center gap-2 mb-3 flex-wrap">
         <span className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold">
-          Block {blockIndex + 1}
+          Line {blockIndex + 1}
         </span>
         <span className="text-xs text-muted-foreground">·</span>
         <Popover>

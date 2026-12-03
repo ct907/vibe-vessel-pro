@@ -177,7 +177,7 @@ describe("JamCanvas", () => {
   it("the # key adds the capture just like the Add key", () => {
     const { press, onCommit, onClose } = setup();
     press(/^2, /); press(/^5, /);
-    press(/^#, add 2 chords/);
+    press(/^Add 2 chords/);
     expect(onCommit.mock.calls[0][0].map((c) => c.display)).toEqual(["Dm", "G"]);
     expect(onClose).toHaveBeenCalledTimes(1);
   });

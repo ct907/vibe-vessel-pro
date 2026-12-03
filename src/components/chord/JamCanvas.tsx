@@ -3,7 +3,7 @@ import type { ReactNode, RefObject } from "react";
 import { createPortal } from "react-dom";
 import { nanoid } from "nanoid";
 import { toast } from "sonner";
-import { Delete, Play, Plus, Square, Trash2, Volume2, X } from "lucide-react";
+import { Delete, Play, Square, Trash2, Volume2, X } from "lucide-react";
 import { ChordSymbol, MODE_LABEL, chordToMidi, midiToNoteName, nashvilleLadder, rootToPc, transposeChord } from "@/lib/music/chords";
 import type { Mode } from "@/lib/music/chords";
 import { effectiveKeyAt } from "@/lib/music/keyChange";
@@ -535,18 +535,10 @@ export function JamCanvas({ sectionId, targetLabel, onCommit, onClose, headerRef
           </div>
         </div>
 
-        <div className="grid grid-cols-4 gap-2 shrink-0" role="group" aria-label="Jam controls">
+        <div className="grid grid-cols-3 gap-2 shrink-0" role="group" aria-label="Jam controls">
           <FnKey tone="btn-sculpt-cream" icon={<Play className="h-4 w-4" />} label="Play" ariaLabel="Play capture" disabled={chordCount === 0} onPress={() => void play()} />
           <FnKey tone="btn-sculpt-tone tone-stop" icon={<Square className="h-4 w-4" />} label="Stop" ariaLabel="Stop" disabled={!playing} onPress={stopPlaying} />
           <FnKey tone="btn-sculpt-tone tone-clear" icon={<Trash2 className="h-4 w-4" />} label="Clear" ariaLabel="Clear all chords" disabled={items.length === 0} onPress={clearAll} />
-          <FnKey
-            tone="btn-sculpt-tone tone-add"
-            icon={<Plus className="h-4 w-4" />}
-            label={chordCount ? `Add ${chordCount}` : "Add"}
-            ariaLabel={`Add ${chordCount} chords${sectionId ? " to the row" : " to a new song"}`}
-            disabled={chordCount === 0}
-            onPress={commit}
-          />
         </div>
 
         <div className="grid grid-cols-3 gap-2 shrink-0" role="group" aria-label="Nashville keypad">
@@ -573,7 +565,7 @@ export function JamCanvas({ sectionId, targetLabel, onCommit, onClose, headerRef
           <Key
             glyph="#"
             label={chordCount ? `Add ${chordCount}` : "Add"}
-            ariaLabel={`#, add ${chordCount} chords`}
+            ariaLabel={`Add ${chordCount} chords${sectionId ? " to the row" : " to a new song"}`}
             disabled={chordCount === 0}
             special
             onPress={commit}
