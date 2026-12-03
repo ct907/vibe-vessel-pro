@@ -49,7 +49,7 @@ Check this file before starting UX work. Tick items off and add new decisions he
   (move, change type, duplicate, colour, key change, sound, delete) into the Edit
   side of the toolbar. Trial it and compare with the menu. Toolbar buttons must not
   steal focus from the lyric field. (Report 3.4, 3.5)
-- ✅ **B6 Explicit "Split section here"** (Edit panel, splits at the line you are on;  as its own item, never implied by Add.)
+- ✅ **B6 Explicit "Split section here"** as its own item in the Edit panel; splits at the line you are on, never implied by Add.
 
 ## E. Views rework — replaces Arrange mode (decided, not built)
 
