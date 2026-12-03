@@ -9,6 +9,7 @@ import {
 import { useInstantTouchSensor } from "@/lib/dnd/instant-touch-sensor";
 import { useInstantMouseSensor } from "@/lib/dnd/instant-mouse-sensor";
 import { TransportHeader } from "@/components/header/TransportHeader";
+import { TempoGateDialog } from "@/components/common/TempoGateDialog";
 import { SongTitleHeader } from "@/components/song/SongTitleHeader";
 import { ChordsTab } from "@/components/chords/ChordsTab";
 import { VoiceKeyTab } from "@/components/voicekey/VoiceKeyTab";
@@ -219,6 +220,7 @@ const Index = () => {
           )}
         </main>
       </DragDropContext>
+      <TempoGateDialog />
     </div>
   );
 };

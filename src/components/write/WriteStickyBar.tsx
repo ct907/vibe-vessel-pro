@@ -7,6 +7,7 @@ import { useSongStore, type SectionType } from "@/store/song";
 import { useUIStore } from "@/store/ui";
 import { useRecordingsStore } from "@/store/recordings";
 import { startRecording, type RecorderHandle } from "@/lib/audio/recorder";
+import { ensureTempo } from "@/components/common/TempoGateDialog";
 import { putAudioBlob } from "@/lib/audio/blob-store";
 import { getAudioContext } from "@/lib/audio/context";
 import { useIsDesktop } from "@/hooks/use-mobile";
@@ -104,6 +105,7 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
     startingRef.current = true;
     setStarting(true);
     try {
+      if (!(await ensureTempo())) return;
       const ac = getAudioContext();
       if (ac.state === "suspended") await ac.resume();
       const handle = await startRecording({ onLevel: setLevel });

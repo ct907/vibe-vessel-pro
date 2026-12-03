@@ -1,5 +1,5 @@
 import type { ChordSymbol } from "@/lib/music/chords";
-import { patternPlayBeats, type LyricLine, type Section, type SerializedSong } from "@/store/song";
+import { patternPlayBeats, type LyricLine, type PatternBlock, type Section, type SerializedSong } from "@/store/song";
 
 /**
  * Lyric-only sections had no time in the old arrangement. Guess a length from the
@@ -8,6 +8,33 @@ import { patternPlayBeats, type LyricLine, type Section, type SerializedSong } f
  */
 export const lyricOnlySectionBeats = (lineCount: number, beatsPerBar: number) =>
   Math.max(1, lineCount) * beatsPerBar * beatsPerBar;
+
+export interface SectionSpan {
+  sectionId: string;
+  startBeat: number;
+  lengthBeats: number;
+  startSec: number;
+  endSec: number;
+}
+
+/** Contiguous section spans on the clock, derived from Arrange blocks (or a guess for lyric-only sections). */
+export function sectionTimeline(
+  sections: Section[],
+  progression: PatternBlock[],
+  meta: { bpm: number; beatsPerBar: number },
+): SectionSpan[] {
+  const beatSec = 60 / meta.bpm;
+  let cursor = 0;
+  return sections.map((sec) => {
+    const patterns = progression.filter((p) => (p.sectionId ?? p.id) === sec.id);
+    const lengthBeats = patterns.length
+      ? patterns.reduce((n, p) => n + patternPlayBeats(p), 0)
+      : lyricOnlySectionBeats(sec.lines.length, meta.beatsPerBar);
+    const span = { sectionId: sec.id, startBeat: cursor, lengthBeats, startSec: cursor * beatSec, endSec: (cursor + lengthBeats) * beatSec };
+    cursor += lengthBeats;
+    return span;
+  });
+}
 
 /** Where a chord lands when its old data gave no beat position. */
 const FALLBACK_CHORD_BEATS = 4;
@@ -44,9 +71,9 @@ export type SongV4 = Omit<SerializedSong, "version" | "sections" | "progression"
 export function migrateToV4(song: SerializedSong): SongV4 {
   const { bpm, beatsPerBar } = song.meta;
   const beatSec = 60 / bpm;
-  let cursorBeat = 0;
+  const spans = sectionTimeline(song.sections, song.progression, song.meta);
 
-  const sections = song.sections.map((sec): SectionV4 => {
+  const sections = song.sections.map((sec, si): SectionV4 => {
     const patterns = song.progression.filter((p) => (p.sectionId ?? p.id) === sec.id);
     const offsets = new Map<string, number>();
     let accBeats = 0;
@@ -54,7 +81,6 @@ export function migrateToV4(song: SerializedSong): SongV4 {
       offsets.set(p.id, accBeats);
       accBeats += patternPlayBeats(p);
     }
-    const lengthBeats = patterns.length ? accBeats : lyricOnlySectionBeats(sec.lines.length, beatsPerBar);
 
     const records: ChordRecord[] = [];
     const seen = new Set<string>();
@@ -141,13 +167,12 @@ export function migrateToV4(song: SerializedSong): SongV4 {
     const { chordsVisible: _chordsVisible, chords: _chords, lines, ...rest } = sec;
     const out: SectionV4 = {
       ...rest,
-      startSec: cursorBeat * beatSec,
+      startSec: spans[si].startSec,
       lines: lines.map(({ chords: _lineChords, ...l }) => l),
       chords: records,
     };
     const localBeatsPerBar = patterns[0]?.beatsPerBar;
     if (localBeatsPerBar != null && localBeatsPerBar !== beatsPerBar) out.beatsPerBar = localBeatsPerBar;
-    cursorBeat += lengthBeats;
     return out;
   });
 
@@ -155,7 +180,7 @@ export function migrateToV4(song: SerializedSong): SongV4 {
   return {
     ...restSong,
     version: 4,
-    meta: { ...song.meta, tempoSet: true, endSec: cursorBeat * beatSec },
+    meta: { ...song.meta, tempoSet: true, endSec: spans.at(-1)?.endSec ?? 0 },
     sections,
   };
 }
