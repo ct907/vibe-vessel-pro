@@ -50,6 +50,53 @@ Check this file before starting UX work. Tick items off and add new decisions he
   steal focus from the lyric field. (Report 3.4, 3.5)
 - ⬜ **B6 Explicit "Split section here"** as its own item, never implied by Add.
 
+## E. Views rework — replaces Arrange mode (decided, not built)
+
+Context: writers may record first and write later, and nobody uses Arrange's chord
+blocks. One song, three layers (lyrics, chords, audio), shown on the same section
+cards. The user picks which layer is maximized; the other two get partial controls.
+
+- ⬜ **E1 Data model rewrite (foundation).** One record per chord (line, slot,
+  startBeat, lengthBeats). Remove the copies on `line.chords` and the Arrange
+  pattern blocks (116 reads in 15 files, ~80 lines of mirror syncing in
+  `store/song.ts`). Section gets a length in bars. Migrate saved songs, recents,
+  zip backups and Drive projects. Existing chord-conservation tests stay green.
+- ⬜ **E2 View switcher: Lyrics · Chords · Record** replaces "Write and Record /
+  Arrange". Landing "Write" opens Lyrics, "Record" opens Record, "Jam" stays.
+- ⬜ **E3 Lyrics view** = today's Write. Notes stay a child of the section and are
+  **only visible in this view**. The per-section Chords toggle goes away (chord row
+  is always the partial layer). Partial chord controls: add by typing, in-key swap,
+  delete, move.
+- ⬜ **E4 Chords view.** Chord row maximized: beat length, drag-resize, JAM, Browse
+  progressions, Spice, Format chords, octave/bass, sound for this section, key
+  change, add bar. Lyrics shown dim as reference.
+- ⬜ **E5 Record view.** Multitrack editor (tracks, clips, takes, overdub, section
+  ruler). Takes list lives here only.
+- ⬜ **E6 Audio layer in Lyrics/Chords.** Audio keeps its timeline position. Each
+  section card shows the clips that cross it as a layer, with a small start–end
+  timecode label. Tapping it opens Record view on that clip.
+- ⬜ **E7 Cleanup.** One chord toolbar (drop the older floating one), one takes
+  list, remove Sort mode and the Arrange banner, remove BPM controls from the main
+  menu, move Sound and background pattern into Menu → Appearance / Chords view.
+- 💬 **Open O1 — master timeline.** Bar grid at the song BPM, or seconds with
+  section markers? Record-first writers have no BPM and no chords yet.
+- 💬 **Open O2 — moving a section when audio is attached.** Audio stays put, or
+  moves with its section (ripple)? What happens to a clip that crosses the boundary?
+- 💬 **Open O3 — audio inside a section.** Lyric lines have no time, so in Lyrics
+  view the layer can only mark the whole section. Chords view can be time-accurate.
+
+### Revised build order
+
+1. B1 section look + drag handle (independent of the rest).
+2. E1 data model rewrite, in steps: spec → loader/migration → switch readers →
+   delete mirrors. No visible change until it's done.
+3. E2 view switcher with E3 and E5 (mostly existing screens moved), then E4.
+4. E6 audio layer once O1 to O3 are settled.
+5. B2/B4/B5 Add/Edit toolbar per view, B3 `/` menu.
+6. C1 to C3 row selection and move flow (simpler after E1: a line and its chords
+   are one set of records).
+7. E7 cleanup, D-items.
+
 ## C. Multi-line selection and moving lines (decided, details in discussion)
 
 - ⬜ **C1 Row selection (Notion-style block selection).** Inside a line, normal text
@@ -93,4 +140,8 @@ Check this file before starting UX work. Tick items off and add new decisions he
 | 2026-12-03 | Paste inserts both (lines + chords) as new lines after the target line |
 | 2026-12-03 | Edit target is shown with a blue highlight, not text |
 | 2026-12-03 | Build the move-lines flow first, then judge signifiers/hints from use |
+| 2026-12-03 | Arrange mode is replaced by three views: Lyrics, Chords, Record; the user picks one to maximize |
+| 2026-12-03 | Audio keeps its timeline position and shows as a layer across sections, with start/end timecode |
+| 2026-12-03 | Notes are a child of the section and exist only in Lyrics view |
+| 2026-12-03 | Chord data is rewritten to one record per chord, whichever UI is built |
 | 2026-12-03 | Chord row visible by default; tutorial opt-in; new song starts with "Start writing…" |
