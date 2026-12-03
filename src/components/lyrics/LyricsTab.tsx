@@ -223,6 +223,24 @@ function LineRow({
   const [slashDialog, setSlashDialog] = useState(false);
   const [slashType, setSlashType] = useState<SectionType>("verse");
   const [slashCustomLabel, setSlashCustomLabel] = useState("");
+  const [slashMenu, setSlashMenu] = useState<{ query: string; index: number } | null>(null);
+  const slashItems = slashMenu
+    ? (() => {
+        const q = slashMenu.query.trim().toLowerCase();
+        const matches: { type: SectionType; label: string }[] = SECTION_TYPES.filter((t) => t !== "custom" && t.includes(q)).map((t) => ({ type: t, label: t }));
+        const exact = SECTION_TYPES.some((t) => t === q);
+        if (q && !exact) matches.push({ type: "custom", label: slashMenu.query.trim() });
+        if (!q) matches.push({ type: "custom", label: "" });
+        return matches;
+      })()
+    : [];
+  const commitSlash = (item: { type: SectionType; label: string }) => {
+    setSlashMenu(null);
+    const id = addSection(item.type, item.type === "custom" ? item.label || undefined : undefined, sectionId);
+    useUIStore.getState().setActiveSectionId(id);
+    const firstLineId = useSongStore.getState().sections.find((x) => x.id === id)?.lines[0]?.id;
+    if (firstLineId) focusLineAt(firstLineId, 0);
+  };
   const isMobile = useIsMobile();
   const sheetOpen = useUIStore((s) => s.focusedEditorOpen);
   const sheetTarget = useUIStore((s) => s.focusedEditorTarget);
@@ -581,7 +599,7 @@ function LineRow({
             noteLyricCaret(sectionId, line.id, e.currentTarget.selectionStart ?? 0);
             onTextFocus();
           }}
-          onBlur={onTextBlur}
+          onBlur={() => { setSlashMenu(null); onTextBlur(); }}
           onSelect={(e) => noteLyricCaret(sectionId, line.id, e.currentTarget.selectionStart ?? 0)}
           onChange={(e) => setLineText(sectionId, line.id, e.target.value)}
           onPaste={(e) => {
@@ -640,12 +658,31 @@ function LineRow({
             }
           }}
           onKeyDown={(e) => {
-            // "/" on an empty line opens the New Section dialog. Skip during IME.
+            if (slashMenu) {
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                const n = slashItems.length;
+                setSlashMenu({ ...slashMenu, index: (slashMenu.index + (e.key === "ArrowDown" ? 1 : n - 1)) % n });
+              } else if (e.key === "Enter" || e.key === "Tab") {
+                e.preventDefault();
+                const item = slashItems[Math.min(slashMenu.index, slashItems.length - 1)];
+                if (item) commitSlash(item);
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                setSlashMenu(null);
+              } else if (e.key === "Backspace") {
+                e.preventDefault();
+                setSlashMenu(slashMenu.query ? { query: slashMenu.query.slice(0, -1), index: 0 } : null);
+              } else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) {
+                e.preventDefault();
+                setSlashMenu({ query: slashMenu.query + e.key, index: 0 });
+              }
+              return;
+            }
+            // "/" on an empty line opens the section menu at the caret. Skip during IME.
             if (e.key === "/" && line.text === "" && !e.nativeEvent.isComposing) {
               e.preventDefault();
-              setSlashType("verse");
-              setSlashCustomLabel("");
-              setSlashDialog(true);
+              setSlashMenu({ query: "", index: 0 });
               return;
             }
             const ta = lyricInputRef.current;
@@ -725,6 +762,26 @@ function LineRow({
             isFocused && "pr-8",
           )}
         />
+        {slashMenu && (
+          <div
+            role="listbox"
+            aria-label="Add section"
+            className="absolute left-0 top-full z-30 mt-1 min-w-[12rem] rounded-lg border bg-popover p-1 text-popover-foreground shadow-md"
+          >
+            <div className="px-2 py-1 text-xs text-muted-foreground">/{slashMenu.query}</div>
+            {slashItems.map((item, i) => (
+              <div
+                key={item.type + item.label}
+                role="option"
+                aria-selected={i === slashMenu.index}
+                onMouseDown={(e) => { e.preventDefault(); commitSlash(item); }}
+                className={cn("cursor-pointer rounded-md px-2 py-1.5 text-sm capitalize", i === slashMenu.index && "bg-accent text-accent-foreground")}
+              >
+                {item.type === "custom" ? (item.label ? `Custom: “${item.label}”` : "Custom…") : item.label}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
       <div aria-hidden="true" style={{ height: 1, background: "var(--cocoa)" }} />
       </>)}

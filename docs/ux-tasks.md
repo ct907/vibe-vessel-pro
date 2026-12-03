@@ -39,7 +39,7 @@ Check this file before starting UX work. Tick items off and add new decisions he
   after the section that holds the caret, or at the end if none. The active section
   gets a subtle **blue** highlight so the landing spot is visible. No implicit
   splitting of a section.
-- ⬜ **B3 `/` menu (keyboard).** On an empty line, `/` opens a menu at the caret:
+- ✅ **B3 `/` menu (keyboard).** On an empty line, `/` opens a menu at the caret:
   ↑/↓ to move, Enter to commit, or type to filter ("chorus"); an unmatched name
   becomes a custom section. Keyboard only; mobile uses the toolbar.
 - ✅ **B4 Rename "Add Lyrics Section" → "Add".** It expands into a toolbar with the
