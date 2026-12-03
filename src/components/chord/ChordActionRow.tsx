@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { CheckSquare, Move, Pencil, Trash2 } from "lucide-react";
+import { CheckSquare, Move, Pencil, Trash2, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -13,6 +13,7 @@ export function ChordActionRow({
   onMove,
   onSelect,
   onDelete,
+  onSpice,
   children,
 }: {
   /** Selector for the tapped chip, to centre the row under it. */
@@ -22,6 +23,8 @@ export function ChordActionRow({
   /** Opens the move menu already in multi-select, seeded with this chord. */
   onSelect: () => void;
   onDelete: () => void;
+  /** Optional: offer Spice (jazzier replacements for this line's chords). */
+  onSpice?: () => void;
   /** Extra controls placed before the actions (e.g. desktop nudge arrows). */
   children?: ReactNode;
 }) {
@@ -78,6 +81,7 @@ export function ChordActionRow({
       {action("Edit", <Pencil className="h-3.5 w-3.5" />, onEdit)}
       {action("Move", <Move className="h-3.5 w-3.5" />, onMove)}
       {action("Select", <CheckSquare className="h-3.5 w-3.5" />, onSelect)}
+      {onSpice && action("Spice", <Sparkles className="h-3.5 w-3.5" />, onSpice)}
       {action("Delete", <Trash2 className="h-3.5 w-3.5" />, onDelete, true)}
     </div>
   );

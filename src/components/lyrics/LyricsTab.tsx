@@ -81,6 +81,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ConfirmDeleteDialog } from "@/components/common/ConfirmDeleteDialog";
+import { SpiceSheet } from "@/components/progressions/SpiceSheet";
 import { SectionDragHandle } from "@/components/section/SectionDragHandle";
 import { SectionAudioStrip } from "@/components/section/SectionAudioStrip";
 import { dropSelectedLines, copyLines, cutLines, deleteLines, pasteLines } from "@/lib/line-clipboard";
@@ -255,6 +256,9 @@ function LineRow({
     const firstLineId = useSongStore.getState().sections.find((x) => x.id === id)?.lines[0]?.id;
     if (firstLineId) focusLineAt(firstLineId, 0);
   };
+  const lineBlock = useSongStore((s) => s.progression.find((p) => p.lineId === line.id && (p.sectionId ?? p.id) === sectionId));
+  const lineBlockIndex = useSongStore((s) => s.progression.filter((p) => (p.sectionId ?? p.id) === sectionId).findIndex((p) => p.lineId === line.id));
+  const [spiceOpen, setSpiceOpen] = useState(false);
   const lineSel = useUIStore((s) => s.lineSel);
   const movingLines = useUIStore((s) => s.movingLines);
   const selecting = lineSel?.sectionId === sectionId;
@@ -471,7 +475,7 @@ function LineRow({
                   >
                     {occupied && (
                       <div
-                        className="relative h-full flex items-center justify-center"
+                        className="relative -my-1 -mx-0.5 h-11 w-11 flex items-center justify-center"
                         data-chip-anchor={anchor!.id}
                         onDoubleClick={(e) => {
                           e.stopPropagation();
@@ -487,7 +491,11 @@ function LineRow({
                         onPointerDown={(e) => {
                           lastClickModifiersRef.current = { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey };
                         }}
-                        onClick={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          // The wrapper is the 44px touch target; a tap beside the chip counts as a tap on it.
+                          if (!(e.target as HTMLElement).closest("button")) e.currentTarget.querySelector("button")?.click();
+                        }}
                       >
                         <ChordChip
                           chord={anchor!.chord}
@@ -567,6 +575,7 @@ function LineRow({
               removeChordAnchorsBatch(sectionId, line.id, [activeAnchor.id]);
               onSetActiveChordId(null);
             }}
+            onSpice={lineBlock ? () => setSpiceOpen(true) : undefined}
           >
             {!isMobile && (
               <>
@@ -836,6 +845,10 @@ function LineRow({
       </>)}
       {movingLines && !lineSelected && !(lineSel && lineSel.ids.includes(line.id)) && (
         <MoveDropZone label="Drop here" onDrop={() => dropSelectedLines(sectionId, line.id)} />
+      )}
+
+      {lineBlock && (
+        <SpiceSheet open={spiceOpen} onOpenChange={setSpiceOpen} pattern={lineBlock} blockIndex={Math.max(0, lineBlockIndex)} activeChordId={activeChordId} />
       )}
 
       {/* "/" on an empty line → new section dialog */}

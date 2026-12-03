@@ -136,13 +136,13 @@ Spec for E1: `docs/data-model-spec.md` (draft).
 
 - 💬 **D1 Chords aren't tied to words** (chords sit on a fixed grid). Biggest
   ambiguity in the app. (Report 3.1)
-- ⬜ **D2 Chord chips are 19×28 px.** Enlarge the hit area to ≥44 px. (Report 3.3)
-- ⬜ **D3 Chord picker labels.** "Line" not "Block". Label Octave and Bass. One Add
+- ✅ **D2 Chord chips are 19×28 px.** (touch target now 42×44; tapping beside the chip counts.) Enlarge the hit area to ≥44 px. (Report 3.3)
+- 🟡 **D3 Chord picker labels.** Done: "Line" not "Block" (editor and Spice), Bass and Octave labelled. Still open: one Add button in JAM, show the line's chords in JAM, same Done in both modes, go to the next line after Add. "Line" not "Block". Label Octave and Bass. One Add
   button in JAM. Show the line's existing chords in JAM. Same exit button (Done)
   in both modes. Go to the next line after Add. (Report 3.4, 3.5)
-- ⬜ **D4 Spice reachable from Write** (chip action bar and section menu), not only
+- ✅ **D4 Spice reachable from Write** (Spice action on a tapped chord) (chip action bar and section menu), not only
   from Arrange. (Report 4.3)
-- ⬜ **D5 Key vs Transpose wording.** Apply live, no "Save Settings", hint "Moves all
+- ✅ **D5 Key vs Transpose wording.** Apply live, no "Save Settings", hint "Moves all
   chords". (Report 4.4)
 - ⬜ **D6 Arrange leftovers.** "Lyrics tab" wording in the banner. The sticky bar
   covers the chord cells. (Report 4.5)

@@ -439,7 +439,7 @@ export function FocusedChordEditor(props: Props) {
     : section
     ? section.lines.findIndex((l) => l.id === lyricsLineId)
     : -1;
-  const headerEyebrow = `${sectionLabel}${blockIdx >= 0 ? ` block ${blockIdx + 1}` : ""}`;
+  const headerEyebrow = `${sectionLabel}${blockIdx >= 0 ? ` line ${blockIdx + 1}` : ""}`;
 
   const stepBtnStyle: CSSProperties = {
     padding: "10px 10px",
@@ -651,13 +651,19 @@ export function FocusedChordEditor(props: Props) {
         />
         {showControls && (
           <>
-            <SlashBassPicker query={query} onChange={setQuery} />
-            <div className="flex items-center gap-0.5 shrink-0" onMouseDown={(e) => e.preventDefault()}>
+            <div className="flex shrink-0 flex-col items-center gap-0.5">
+              <span className="text-[9px] font-bold uppercase tracking-wide text-[var(--ink-soft)]">Bass</span>
+              <SlashBassPicker query={query} onChange={setQuery} />
+            </div>
+            <div className="flex shrink-0 flex-col items-center gap-0.5" onMouseDown={(e) => e.preventDefault()}>
+              <span className="text-[9px] font-bold uppercase tracking-wide text-[var(--ink-soft)]">Octave</span>
+              <div className="flex items-center gap-0.5">
               <button type="button" onClick={() => setOctave((o) => Math.max(1, o - 1))} aria-label="Decrease octave" style={stepBtnStyle}>−</button>
               <span style={{ minWidth: 24, textAlign: "center", fontFamily: "'JetBrains Mono', monospace", fontWeight: 700, fontSize: 15, color: "var(--ink)" }}>
                 {octave}
               </span>
               <button type="button" onClick={() => setOctave((o) => Math.min(7, o + 1))} aria-label="Increase octave" style={stepBtnStyle}>+</button>
+              </div>
             </div>
           </>
         )}

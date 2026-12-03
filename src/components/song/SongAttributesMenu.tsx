@@ -44,7 +44,6 @@ export function SongAttributesMenu() {
   const onboarding = useOnboardingStore();
   const [bpmDraft, setBpmDraft] = useState(String(meta.bpm));
   const [transposeOffset, setTransposeOffset] = useState(0);
-  const [confirmOpen, setConfirmOpen] = useState(false);
   const [pendingTimeSig, setPendingTimeSig] = useState<{ n: number; d: number } | null>(null);
   const hasPlacedChords = useSongStore((s) =>
     s.sections.some((sec) => sec.chords.some((c) => c.progressionPlacement)),
@@ -64,6 +63,7 @@ export function SongAttributesMenu() {
   };
 
   useEffect(() => { setBpmDraft(String(meta.bpm)); }, [meta.bpm]);
+  useEffect(() => { if (!open) setTransposeOffset(0); }, [open]);
 
   const commitBpm = () => {
     const n = parseInt(bpmDraft, 10);
@@ -105,22 +105,6 @@ export function SongAttributesMenu() {
 
   return (
     <>
-    <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Confirm Transposed Key</AlertDialogTitle>
-          <AlertDialogDescription>
-            You have transposed the song by{" "}
-            <strong>{fmtOffset(transposeOffset)} semitones</strong>. The new key is{" "}
-            <strong>{meta.keyRoot}</strong>. Confirming will reset the transpose counter to zero.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={() => setTransposeOffset(0)}>Confirm</AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
     <AlertDialog open={pendingTimeSig !== null} onOpenChange={(o) => { if (!o) setPendingTimeSig(null); }}>
       <AlertDialogContent>
         <AlertDialogHeader>
@@ -162,7 +146,7 @@ export function SongAttributesMenu() {
         <div className="h-px bg-border mb-2" />
         <div className="p-2 flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs uppercase tracking-wide text-muted-foreground">Key</span>
+            <span className="text-xs uppercase tracking-wide text-muted-foreground">Key<span className="block normal-case tracking-normal text-[11px]">Moves all chords</span></span>
             <div className="flex items-center gap-1">
               <Select value={meta.keyRoot} onValueChange={(v) => setKey(v, meta.keyMode)}>
                 <SelectTrigger className="h-9 w-auto min-w-0 px-2 gap-1 font-mono-chord">
@@ -296,7 +280,7 @@ export function SongAttributesMenu() {
           </div>
 
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs uppercase tracking-wide text-muted-foreground">Transpose</span>
+            <span className="text-xs uppercase tracking-wide text-muted-foreground">Transpose<span className="block normal-case tracking-normal text-[11px]">Moves all chords</span></span>
             <div className="flex items-center gap-1">
               <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => stepTranspose(-1)} aria-label="Transpose down semitone">
                 <span aria-hidden className="text-base leading-none">−</span>
@@ -307,17 +291,6 @@ export function SongAttributesMenu() {
               <Button variant="outline" size="icon" className="h-9 w-9" onClick={() => stepTranspose(1)} aria-label="Transpose up semitone">
                 <span aria-hidden className="text-base leading-none">+</span>
               </Button>
-              {transposeOffset !== 0 && (
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="h-9 w-9 text-green-600 border-green-400 hover:bg-green-50 dark:hover:bg-green-950"
-                  onClick={() => setConfirmOpen(true)}
-                  aria-label="Confirm transpose"
-                >
-                  <Check className="h-4 w-4" />
-                </Button>
-              )}
             </div>
           </div>
         </div>
@@ -328,7 +301,7 @@ export function SongAttributesMenu() {
               className="btn-sculpt-amber w-full rounded-lg h-9 text-sm font-semibold"
               onClick={handleConfirm}
             >
-              Save Settings
+              Done
             </button>
           </div>
       </PopoverContent>
@@ -339,7 +312,7 @@ export function SongAttributesMenu() {
         anchorRef={attrBtnRef}
         gap={24}
         step="2/13"
-        message="Set the scene — choose key and timing, then tap Save Settings"
+        message="Set the scene — choose key and timing, then tap Done"
         arrowSide="top"
         onDismiss={() => onboarding.dismissCoachMark("phase-1")}
       />
