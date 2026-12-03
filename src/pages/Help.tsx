@@ -55,7 +55,7 @@ const SECTIONS: Section[] = [
       "Click the line that says \"Write your lyric line…\" and start typing.",
       "Press Enter to start a new line below; press Backspace at the start of a line to merge it into the one above.",
       "Type / on an empty line to open the new-section dialog directly from the keyboard.",
-      "Use the \"Add Lyrics Section\" button in the sticky bottom bar to add a Verse, Chorus, Bridge, Intro, or a custom section.",
+      "Use the \"Add\" button in the sticky bottom bar to add a Verse, Chorus, Bridge, Intro, or a custom section.",
     ],
     tip: "Lyrics autosave to your browser as you type — there's no Save button to remember for that.",
   },

@@ -15,7 +15,7 @@ import { useIsDesktop } from "@/hooks/use-mobile";
 interface Props {
   /** When provided, recording completion routes here instead of the takes library (Arrange mode). */
   onRecordComplete?: (blobId: string, durationSec: number, mime: string) => void;
-  /** Called when Add Lyrics Section is used, so the parent can reveal its card-gated editor. */
+  /** Called when Add is used, so the parent can reveal its card-gated editor. */
   onEditorAction?: () => void;
   /** Called as a take starts, so the parent can reveal its recordings area. */
   onRecordStart?: () => void;
@@ -185,7 +185,9 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
   // A new section gets the caret straight away, so the writer keeps typing.
   const addSectionAndFocus = (type: SectionType) => {
     onEditorAction?.();
-    const id = addSection(type);
+    const active = useUIStore.getState().activeSectionId;
+    const id = addSection(type, undefined, active);
+    useUIStore.getState().setActiveSectionId(id);
     setAddSectionOpen(false);
     const lineId = useSongStore.getState().sections.find((s) => s.id === id)?.lines[0]?.id;
     if (lineId) focusLyricLine(lineId);
@@ -297,10 +299,10 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
               className="flex h-12 flex-1 items-center justify-center gap-1 whitespace-nowrap border-l border-black/15 px-1 type-label font-bold text-[var(--cocoa-foreground)] transition-[filter,transform] active:translate-y-px active:brightness-95"
               style={{ background: "var(--cocoa)" }}
               aria-expanded={addSectionOpen}
-              aria-label="Add lyrics section"
+              aria-label="Add section"
             >
               <Plus className="h-3.5 w-3.5" />
-              Add Lyrics Section
+              Add
             </button>
           </div>
         </div>

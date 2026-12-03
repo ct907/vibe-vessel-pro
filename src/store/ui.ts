@@ -58,6 +58,9 @@ interface UIState {
   setWhyChord: (req: WhyChordRequest | null) => void;
   activeTab: TabName | null;
   setActiveTab: (tab: TabName | null) => void;
+  /** Section that last held the caret; "Add" inserts after it. Not persisted. */
+  activeSectionId: string | null;
+  setActiveSectionId: (id: string | null) => void;
   mode: AppMode;
   setMode: (m: AppMode) => void;
   arrangeView: ArrangeView;
@@ -86,6 +89,8 @@ export const useUIStore = create<UIState>()(persist((set) => ({
   setWhyChord: (req) => set({ whyChord: req }),
   activeTab: null,
   setActiveTab: (tab) => set({ activeTab: tab }),
+  activeSectionId: null,
+  setActiveSectionId: (activeSectionId) => set({ activeSectionId }),
   mode: "write",
   setMode: (mode) => set({ mode }),
   arrangeView: "track",

@@ -196,6 +196,7 @@
     --section-tint-rose: oklch(0.836 0.076 5);
     --section-tint-slate: oklch(0.820 0.013 263);
     --section-tint-alpha: 35%;
+    --active-section-ring: oklch(0.72 0.09 245 / 0.55);
     /* Type scale calibrated against contemporary music apps on a 412dp (6.7") phone.
        Same values at every breakpoint. */
     --type-title: 26px;

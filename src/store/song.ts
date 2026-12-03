@@ -298,7 +298,7 @@ export interface SongState {
   transposeSong: (semitones: number) => void;
 
   // ---- sections ----
-  addSection: (type?: SectionType, label?: string) => string;
+  addSection: (type?: SectionType, label?: string, afterId?: string | null) => string;
   updateSection: (id: string, patch: Partial<Pick<Section, "label" | "type" | "collapsed" | "comment">>) => void;
   removeSection: (id: string) => void;
   duplicateSection: (id: string) => string | null;
@@ -1628,12 +1628,18 @@ export const useSongStore = create<SongState>((rawSet, get) => {
   })); },
 
   // ---- sections ----
-  addSection: (type = "verse", label) => {
+  addSection: (type = "verse", label, afterId) => {
     const { section, pattern } = makeSection(type, label);
-    set((s) => ({
-      sections: [...s.sections, section],
-      progression: [...s.progression, pattern],
-    }));
+    set((s) => {
+      const at = afterId ? s.sections.findIndex((x) => x.id === afterId) : -1;
+      if (at < 0) return { sections: [...s.sections, section], progression: [...s.progression, pattern] };
+      const sections = [...s.sections.slice(0, at + 1), section, ...s.sections.slice(at + 1)];
+      const prevIds = new Set(s.sections.slice(0, at + 1).map((x) => x.id));
+      let cut = 0;
+      s.progression.forEach((p, i) => { if (prevIds.has(p.sectionId ?? p.id)) cut = i + 1; });
+      const progression = [...s.progression.slice(0, cut), pattern, ...s.progression.slice(cut)];
+      return { sections, progression };
+    });
     return section.id;
   },
   updateSection: (id, patch) => set((s) => ({

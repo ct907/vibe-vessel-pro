@@ -35,14 +35,14 @@ Check this file before starting UX work. Tick items off and add new decisions he
   is a very light paper shade. Replace the ♪ icon with a **drag handle** that
   reorders the section. (Done: header is transparent, whole section has one light
   tint, grip handle drags to reorder by dropping on another section.)
-- ⬜ **B2 Add after the focused section.** The Add action inserts the new section
+- ✅ **B2 Add after the focused section.** The Add action inserts the new section
   after the section that holds the caret, or at the end if none. The active section
   gets a subtle **blue** highlight so the landing spot is visible. No implicit
   splitting of a section.
 - ⬜ **B3 `/` menu (keyboard).** On an empty line, `/` opens a menu at the caret:
   ↑/↓ to move, Enter to commit, or type to filter ("chorus"); an unmatched name
   becomes a custom section. Keyboard only; mobile uses the toolbar.
-- ⬜ **B4 Rename "Add Lyrics Section" → "Add".** It expands into a toolbar with the
+- ✅ **B4 Rename "Add Lyrics Section" → "Add".** It expands into a toolbar with the
   section types, and leaves room for other things later.
 - ⬜ **B5 Floating toolbar: one Add + one Edit.** Edit shows what it targets by a
   **blue highlight** on the section / selected lines / chord, not by text. Move the section ⋮ menu items

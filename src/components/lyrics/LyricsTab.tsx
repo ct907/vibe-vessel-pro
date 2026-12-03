@@ -1015,11 +1015,14 @@ function SectionCard({
     </>
   );
 
+  const isActiveSection = useUIStore((st) => st.activeSectionId === section.id) && total > 1;
+
   return (
     <div
       data-section-id={section.id}
+      data-active-section={isActiveSection ? "" : undefined}
       style={{ ...sectionTintStyle(section.color, 0.35), backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)" }}
-      className={cn("noise-texture-surface rounded-xl px-2 py-2 shadow-none border-0 data-[drop-target]:ring-2 data-[drop-target]:ring-[color:var(--primary)]")}
+      className={cn("noise-texture-surface rounded-xl px-2 py-2 shadow-none border-0 data-[active-section]:ring-2 data-[active-section]:ring-[color:var(--active-section-ring)] data-[drop-target]:ring-2 data-[drop-target]:ring-[color:var(--primary)]")}
     >
       {/* Section header — Chords/Notes sit in its row on desktop, a second row on mobile */}
       <div
@@ -1838,6 +1841,7 @@ export function LyricsTab({ sortMode = false, onSwitchTab, showOnboarding = true
 
   const handleLineTextFocus = (sectionId: string, lineId: string) => {
     setFocusedLineInfo({ sectionId, lineId });
+    useUIStore.getState().setActiveSectionId(sectionId);
     if (onboardingEnabled && lyricsStep === 1) setLyricsStep(2);
   };
   const handleLineTextBlur = () =>
