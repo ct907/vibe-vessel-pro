@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { nanoid } from "nanoid";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, Copy, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, MoveVertical, Pencil, Plus, Scissors, SplitSquareVertical, Trash2, X, ClipboardPaste } from "lucide-react";
+import { copyLines, cutLines, deleteLines, pasteLines } from "@/lib/line-clipboard";
 import { SECTION_COLOR_KEYS } from "@/components/section/SectionColorPicker";
 import { useTakesStore } from "@/store/takes";
 import { useSongStore, type SectionType } from "@/store/song";
@@ -73,6 +74,13 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
   const sections = useSongStore((s) => s.sections);
   const active = sections.find((x) => x.id === activeSectionId) ?? null;
   const activeIndex = active ? sections.indexOf(active) : -1;
+  const lineSel = useUIStore((s) => s.lineSel);
+  const movingLines = useUIStore((s) => s.movingLines);
+  const lineClip = useUIStore((s) => s.lineClip);
+  const activeLineId = useUIStore((s) => s.activeLineId);
+  const splitIndex = active && activeLineId ? active.lines.findIndex((l) => l.id === activeLineId) : -1;
+  const selSection = lineSel ? sections.find((x) => x.id === lineSel.sectionId) : undefined;
+  const lastSelected = selSection && lineSel ? selSection.lines.filter((l) => lineSel.ids.includes(l.id)).pop() : undefined;
   const keepFocus = (e: React.SyntheticEvent) => e.preventDefault();
 
   // Pin the bar to the top of the on-screen keyboard instead of the layout
@@ -226,7 +234,89 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
       <div className="relative mx-auto w-full max-w-[420px]">
         {/* Section type picker — full-width bar on mobile; a centered floating
             card above the bar on desktop. */}
-        {editOpen && active && inLyrics && (
+        {inLyrics && movingLines && lineSel && (
+          <div className="flex items-center justify-between gap-3 px-4 py-3 md:rounded-2xl" style={{ background: "var(--cocoa-deep)" }} onMouseDown={keepFocus}>
+            <span className="type-label font-semibold text-white">
+              Moving {lineSel.ids.length} {lineSel.ids.length === 1 ? "line" : "lines"} · tap where to drop
+            </span>
+            <button type="button" onClick={() => useUIStore.getState().setMovingLines(false)} className="btn-sculpt-cream inline-flex h-9 items-center rounded-lg px-3 type-label font-semibold">
+              Cancel
+            </button>
+          </div>
+        )}
+        {inLyrics && !movingLines && lineSel && selSection && (
+          <div
+            className="animate-in slide-in-from-bottom-2 duration-200 md:absolute md:bottom-full md:left-1/2 md:-translate-x-1/2 md:mb-3 md:rounded-2xl md:border md:border-border/60 md:shadow-lg"
+            style={{ background: "var(--cocoa-deep)" }}
+            onMouseDown={keepFocus}
+          >
+            <div className="flex w-full flex-col gap-2 px-4 pt-3 pb-3 md:max-w-md">
+              <div className="flex items-center justify-between">
+                <span className="type-label font-semibold text-white">
+                  {lineSel.ids.length === 0 ? "Tick the lines you want" : `${lineSel.ids.length} ${lineSel.ids.length === 1 ? "line" : "lines"} selected`}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button type="button" onClick={() => useUIStore.getState().setLineSel({ sectionId: selSection.id, ids: selSection.lines.map((l) => l.id) })} className="type-label font-semibold text-white/80 underline">
+                    Select all
+                  </button>
+                  <button type="button" aria-label="Done selecting" onClick={() => useUIStore.getState().setLineSel(null)} className="btn-sculpt-cream inline-flex h-8 items-center rounded-lg px-3 type-label font-semibold">
+                    Done
+                  </button>
+                </div>
+              </div>
+              {lineSel.ids.length > 0 && (
+                <>
+                  {(["Copy", "Cut"] as const).map((verb) => (
+                    <div key={verb} className="flex items-center gap-2">
+                      <span className="w-10 type-label text-white/70">{verb}</span>
+                      {(["lyrics", "chords", "both"] as const).map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          aria-label={`${verb} ${m}`}
+                          onClick={() => {
+                            if (verb === "Copy") copyLines(selSection.id, lineSel.ids, m);
+                            else cutLines(selSection.id, lineSel.ids, m);
+                          }}
+                          className="btn-sculpt-cream inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg type-label font-semibold capitalize"
+                        >
+                          {verb === "Cut" && m === "both" ? <Scissors className="h-3.5 w-3.5" /> : null}
+                          {m}
+                        </button>
+                      ))}
+                    </div>
+                  ))}
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      aria-label="Paste"
+                      disabled={!lineClip || !lastSelected}
+                      onClick={() => {
+                        const created = lastSelected ? pasteLines(selSection.id, lastSelected.id) : [];
+                        if (created.length) useUIStore.getState().setLineSel({ sectionId: selSection.id, ids: created });
+                      }}
+                      className="btn-sculpt-cream inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg type-label font-semibold disabled:opacity-40"
+                    >
+                      <ClipboardPaste className="h-3.5 w-3.5" />Paste{lineClip ? ` ${lineClip.mode}` : ""}
+                    </button>
+                    <button type="button" aria-label="Move lines" onClick={() => useUIStore.getState().setMovingLines(true)} className="btn-sculpt-amber inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg type-label font-semibold">
+                      <MoveVertical className="h-3.5 w-3.5" />Move
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Delete lines"
+                      onClick={() => { deleteLines(selSection.id, lineSel.ids, "both"); useUIStore.getState().setLineSel(null); }}
+                      className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg bg-destructive type-label font-semibold text-[var(--destructive-foreground)]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />Delete
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+        {editOpen && active && inLyrics && !lineSel && (
           <div
             className="animate-in slide-in-from-bottom-2 duration-200 md:absolute md:bottom-full md:left-1/2 md:-translate-x-1/2 md:mb-3 md:rounded-2xl md:border md:border-border/60 md:shadow-lg"
             style={{ background: "var(--cocoa-deep)" }}
@@ -261,7 +351,7 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
                   <X className="h-3.5 w-3.5" />
                 </button>
               </div>
-              <div className="flex items-center justify-center gap-2">
+              <div className="flex flex-wrap items-center justify-center gap-2">
                 <button type="button" aria-label="Move section up" disabled={activeIndex <= 0} onClick={() => useSongStore.getState().moveSection(active.id, -1)} className="btn-sculpt-cream inline-flex h-9 items-center gap-1 rounded-lg px-3 type-label font-semibold disabled:opacity-40">
                   <ArrowUp className="h-4 w-4" />Up
                 </button>
@@ -277,6 +367,18 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
                   className="btn-sculpt-cream inline-flex h-9 items-center gap-1 rounded-lg px-3 type-label font-semibold"
                 >
                   <Copy className="h-4 w-4" />Duplicate
+                </button>
+                <button
+                  type="button"
+                  disabled={splitIndex <= 0}
+                  onClick={() => {
+                    const id = useSongStore.getState().splitSection(active.id, activeLineId!);
+                    if (id) useUIStore.getState().setActiveSectionId(id);
+                  }}
+                  className="btn-sculpt-cream inline-flex h-9 items-center gap-1 rounded-lg px-3 type-label font-semibold disabled:opacity-40"
+                  title="Start a new section at the line you're on"
+                >
+                  <SplitSquareVertical className="h-4 w-4" />Split here
                 </button>
                 <button
                   type="button"

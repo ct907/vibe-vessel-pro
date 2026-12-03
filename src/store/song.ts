@@ -302,6 +302,10 @@ export interface SongState {
   updateSection: (id: string, patch: Partial<Pick<Section, "label" | "type" | "collapsed" | "comment">>) => void;
   removeSection: (id: string) => void;
   duplicateSection: (id: string) => string | null;
+  /** Move lyric lines (with chords and blocks) into a section, after `afterLineId` (null = at the top). */
+  moveLines: (lineIds: string[], toSectionId: string, afterLineId: string | null) => void;
+  /** Start a new section after `sectionId` holding `atLineId` and every line below it. Returns the new id. */
+  splitSection: (sectionId: string, atLineId: string) => string | null;
   moveSection: (id: string, direction: -1 | 1) => void;
   reorderSection: (id: string, toIndex: number) => void;
   toggleSectionCollapsed: (id: string) => void;
@@ -472,6 +476,86 @@ export function getDeviceTypeForWidth(width: number): "mobile" | "tablet" | "des
 // ---------- Factories ----------
 
 const initialLine = (): LyricLine => ({ id: nanoid(), text: "", chords: [] });
+
+/**
+ * Moves lyric lines (with their chords and Arrange blocks) into `toSectionId`,
+ * right after `afterLineId` (or first when null). Lines keep their document order.
+ * A chord-overflow continuation row travels with the row above it.
+ * Returns null when nothing would change.
+ */
+function relocateLines(
+  state: { sections: Section[]; progression: PatternBlock[] },
+  lineIds: string[],
+  toSectionId: string,
+  afterLineId: string | null,
+): { sections: Section[]; progression: PatternBlock[] } | null {
+  const want = new Set(lineIds);
+  const dest = state.sections.find((x) => x.id === toSectionId);
+  if (!dest || want.size === 0) return null;
+
+  const moved = new Set<string>();
+  for (const sec of state.sections) {
+    sec.lines.forEach((l, i) => {
+      if (!want.has(l.id)) return;
+      moved.add(l.id);
+      for (let j = i + 1; j < sec.lines.length && sec.lines[j]._isChordOverflow; j++) moved.add(sec.lines[j].id);
+    });
+  }
+  if (afterLineId && moved.has(afterLineId)) return null;
+
+  const carried: LyricLine[] = [];
+  const carriedChords: SectionChord[] = [];
+  const movedBlocks = new Set<string>();
+  for (const p of state.progression) if (p.lineId && moved.has(p.lineId)) movedBlocks.add(p.id);
+
+  let sections = state.sections.map((sec) => {
+    const mine = sec.lines.filter((l) => moved.has(l.id));
+    if (!mine.length) return sec;
+    carried.push(...mine);
+    const leaving = (c: SectionChord) =>
+      (c.lyricsPlacement && moved.has(c.lyricsPlacement.lineId)) ||
+      (!c.lyricsPlacement && c.progressionPlacement && movedBlocks.has(c.progressionPlacement.patternId));
+    carriedChords.push(...sec.chords.filter(leaving));
+    const lines = sec.lines.filter((l) => !moved.has(l.id));
+    return { ...sec, lines: lines.length ? lines : [initialLine()], chords: sec.chords.filter((c) => !leaving(c)) };
+  });
+  if (!carried.length) return null;
+
+  // Reading order of the moved lines follows the song, not the selection order.
+  const order = new Map(state.sections.flatMap((sec) => sec.lines).map((l, i) => [l.id, i] as const));
+  carried.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+
+  sections = sections.map((sec) => {
+    if (sec.id !== toSectionId) return sec;
+    let at = afterLineId ? sec.lines.findIndex((l) => l.id === afterLineId) + 1 : 0;
+    if (afterLineId && at === 0) at = sec.lines.length;
+    // The empty seed row of a brand-new or blank section makes way for the moved lines.
+    const blankOnly = sec.lines.length === 1 && !sec.lines[0].text && !sec.lines[0].chords.length && !sec.chords.length;
+    const lines = blankOnly ? [] : [...sec.lines];
+    if (blankOnly) at = 0;
+    lines.splice(at, 0, ...carried);
+    const rank = new Map(lines.map((l, i) => [l.id, i] as const));
+    const insertAfter = at > 0 ? lines[at - 1].id : null;
+    const cut = insertAfter
+      ? sec.chords.reduce((m, c, i) => (c.lyricsPlacement && (rank.get(c.lyricsPlacement.lineId) ?? Infinity) <= rank.get(insertAfter)! ? i + 1 : m), 0)
+      : 0;
+    const chords = [...sec.chords.slice(0, cut), ...carriedChords, ...sec.chords.slice(cut)];
+    return { ...sec, lines, chords };
+  });
+
+  const secIndex = new Map(sections.map((sec, i) => [sec.id, i] as const));
+  const lineRank = new Map(sections.flatMap((sec) => sec.lines).map((l, i) => [l.id, i] as const));
+  const progression = state.progression
+    .map((p, i) => ({ p: movedBlocks.has(p.id) ? { ...p, sectionId: toSectionId } : p, i }))
+    .sort((a, b) => {
+      const sa = secIndex.get(a.p.sectionId ?? a.p.id) ?? 1e9, sb = secIndex.get(b.p.sectionId ?? b.p.id) ?? 1e9;
+      if (sa !== sb) return sa - sb;
+      const la = a.p.lineId ? lineRank.get(a.p.lineId) ?? 1e9 : 1e9, lb = b.p.lineId ? lineRank.get(b.p.lineId) ?? 1e9 : 1e9;
+      return la !== lb ? la - lb : a.i - b.i;
+    })
+    .map((x) => x.p);
+  return { sections, progression };
+}
 
 const SECTION_DEFAULT_LABEL: Record<SectionType, string> = {
   verse: "Verse",
@@ -1664,6 +1748,27 @@ export const useSongStore = create<SongState>((rawSet, get) => {
       progression: s.progression.filter((p) => (p.sectionId ?? p.id) !== id),
     };
   }),
+  moveLines: (lineIds, toSectionId, afterLineId) => {
+    const next = relocateLines(get(), lineIds, toSectionId, afterLineId);
+    if (!next) return;
+    pushHistory(get);
+    set({ ...next, [SSOT_MODE]: true } as never);
+  },
+  splitSection: (sectionId, atLineId) => {
+    const st = get();
+    const at = st.sections.findIndex((x) => x.id === sectionId);
+    const src = st.sections[at];
+    const idx = src?.lines.findIndex((l) => l.id === atLineId) ?? -1;
+    if (!src || idx <= 0) return null;
+    const { section } = makeSection(src.type);
+    const fresh: Section = { ...section, label: src.type === "custom" ? src.label : section.label, lines: [], color: src.color ?? null };
+    const sections = [...st.sections.slice(0, at + 1), fresh, ...st.sections.slice(at + 1)];
+    const next = relocateLines({ sections, progression: st.progression }, src.lines.slice(idx).map((l) => l.id), fresh.id, null);
+    if (!next) return null;
+    pushHistory(get);
+    set({ ...next, [SSOT_MODE]: true } as never);
+    return fresh.id;
+  },
   duplicateSection: (id) => {
     const state = get();
     const idx = state.sections.findIndex((s) => s.id === id);

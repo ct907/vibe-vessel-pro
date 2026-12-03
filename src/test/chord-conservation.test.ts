@@ -67,3 +67,53 @@ describe("chord conservation", () => {
     expectConsistent("load");
   });
 });
+
+describe("moving lines between sections", () => {
+  const chordsOf = () => useSongStore.getState().sections.flatMap((s) => s.chords.map((c) => c.id)).sort();
+
+  it("moveLines keeps every chord once and the mirrors consistent", () => {
+    reload();
+    const before = chordsOf();
+    const st = useSongStore.getState();
+    const from = st.sections[1];
+    const to = st.sections[0];
+    const ids = from.lines.slice(0, 2).map((l) => l.id);
+    const textOf = ids.map((id) => from.lines.find((l) => l.id === id)!.text);
+    st.moveLines(ids, to.id, to.lines[0].id);
+    expectConsistent("moveLines");
+    expect(chordsOf()).toEqual(before);
+    const after = useSongStore.getState().sections[0];
+    expect(after.lines.slice(1, 3).map((l) => l.text)).toEqual(textOf);
+    useSongStore.getState().undo();
+    expectConsistent("moveLines undo");
+    expect(chordsOf()).toEqual(before);
+    expect(useSongStore.getState().sections[1].lines.length).toBe(from.lines.length);
+  });
+
+  it("moving every line out leaves the source with one blank row", () => {
+    reload();
+    const before = chordsOf();
+    const st = useSongStore.getState();
+    const from = st.sections[1];
+    st.moveLines(from.lines.map((l) => l.id), st.sections[0].id, null);
+    expectConsistent("move all");
+    expect(chordsOf()).toEqual(before);
+    expect(useSongStore.getState().sections[1].lines).toHaveLength(1);
+  });
+
+  it("splitSection moves the lines from the chosen one down into a new section", () => {
+    reload();
+    const before = chordsOf();
+    const st = useSongStore.getState();
+    const sec = st.sections.find((x) => x.lines.length >= 3)!;
+    const at = sec.lines[1];
+    const newId = st.splitSection(sec.id, at.id)!;
+    expectConsistent("split");
+    expect(chordsOf()).toEqual(before);
+    const s2 = useSongStore.getState();
+    const i = s2.sections.findIndex((x) => x.id === sec.id);
+    expect(s2.sections[i + 1].id).toBe(newId);
+    expect(s2.sections[i].lines).toHaveLength(1);
+    expect(s2.sections[i + 1].lines.map((l) => l.id)).toEqual(sec.lines.slice(1).map((l) => l.id));
+  });
+});
