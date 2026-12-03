@@ -70,6 +70,7 @@ import {
   Type,
   WholeWord,
   Music2,
+  GripVertical,
   KeyRound,
   Mic,
   Play,
@@ -81,7 +82,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ConfirmDeleteDialog } from "@/components/common/ConfirmDeleteDialog";
-import { sectionTintStyle, sectionHeaderStyle, SectionColorPicker, SECTION_COLOR_KEYS } from "@/components/section/SectionColorPicker";
+import { sectionTintStyle, SectionColorPicker, SECTION_COLOR_KEYS } from "@/components/section/SectionColorPicker";
 import { KeyChangeSticker } from "@/components/section/KeyChangeSticker";
 import { SectionToggleButton } from "@/components/section/SectionToggleButton";
 import { ChordActionRow } from "@/components/chord/ChordActionRow";
@@ -860,6 +861,7 @@ function SectionCard({
     updateSection,
     removeSection,
     duplicateSection,
+    reorderSection,
     toggleSectionCollapsed,
     upsertChordAt,
     setSectionComment,
@@ -1017,14 +1019,49 @@ function SectionCard({
     <div
       data-section-id={section.id}
       style={{ ...sectionTintStyle(section.color, 0.35), backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)" }}
-      className={cn("noise-texture-surface rounded-xl px-2 py-2 shadow-none border-0")}
+      className={cn("noise-texture-surface rounded-xl px-2 py-2 shadow-none border-0 data-[drop-target]:ring-2 data-[drop-target]:ring-[color:var(--primary)]")}
     >
       {/* Section header — Chords/Notes sit in its row on desktop, a second row on mobile */}
       <div
         className="px-3 rounded-xl select-none [-webkit-touch-callout:none] [-webkit-user-select:none]"
-        style={sectionHeaderStyle(section.color)}
       >
-      <div className="flex items-center gap-2 h-12">
+      <div className="flex items-center gap-1 h-12">
+        <button
+          type="button"
+          aria-label="Drag to reorder section"
+          title="Drag to reorder section"
+          className="inline-flex h-11 w-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-[color:var(--ink-soft)] active:cursor-grabbing"
+          onPointerDown={(e) => {
+            e.preventDefault();
+            const handle = e.currentTarget;
+            handle.setPointerCapture(e.pointerId);
+            let target: HTMLElement | null = null;
+            const mark = (el: HTMLElement | null) => {
+              target?.removeAttribute("data-drop-target");
+              target = el;
+              target?.setAttribute("data-drop-target", "");
+            };
+            const move = (ev: PointerEvent) => {
+              const hit = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>("[data-section-id]") ?? null;
+              mark(hit && hit.dataset.sectionId !== section.id ? hit : null);
+            };
+            const up = () => {
+              handle.removeEventListener("pointermove", move);
+              handle.removeEventListener("pointerup", up);
+              handle.removeEventListener("pointercancel", up);
+              const toId = (target as HTMLElement | null)?.dataset.sectionId;
+              mark(null);
+              if (!toId) return;
+              const to = useSongStore.getState().sections.findIndex((x) => x.id === toId);
+              if (to >= 0) reorderSection(section.id, to);
+            };
+            handle.addEventListener("pointermove", move);
+            handle.addEventListener("pointerup", up);
+            handle.addEventListener("pointercancel", up);
+          }}
+        >
+          <GripVertical className="h-4 w-4" />
+        </button>
         <button
           type="button"
           onClick={() => toggleSectionCollapsed(section.id)}
@@ -1044,7 +1081,6 @@ function SectionCard({
             textTransform: "uppercase",
           }}
         >
-          <Music2 className="h-3.5 w-3.5 shrink-0" />
           <span className="min-w-0 truncate">{displayName}</span>
           <ChevronDown
             className={cn("h-3.5 w-3.5 shrink-0 transition-transform", section.collapsed && "-rotate-90")}

@@ -30,10 +30,11 @@ Check this file before starting UX work. Tick items off and add new decisions he
 
 ## B. Section & block model (decided, details in discussion)
 
-- ⬜ **B1 Section look.** Remove the saturated grey/tinted header. One light tint
+- ✅ **B1 Section look.** Remove the saturated grey/tinted header. One light tint
   fill for the whole section (header + lines), from the section colour; default
   is a very light paper shade. Replace the ♪ icon with a **drag handle** that
-  reorders the section.
+  reorders the section. (Done: header is transparent, whole section has one light
+  tint, grip handle drags to reorder by dropping on another section.)
 - ⬜ **B2 Add after the focused section.** The Add action inserts the new section
   after the section that holds the caret, or at the end if none. The active section
   gets a subtle **blue** highlight so the landing spot is visible. No implicit
