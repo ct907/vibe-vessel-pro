@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ListMusic } from "lucide-react";
 import { ProgressionsTab } from "@/components/progressions/ProgressionsTab";
-import type { TabName } from "@/store/ui";
+import { useUIStore, type TabName } from "@/store/ui";
 import { useSongStore } from "@/store/song";
 import { useRecordingsStore, addTakeCopyAsClip } from "@/store/recordings";
 import { useTakesStore } from "@/store/takes";
@@ -49,8 +49,9 @@ export function ArrangeMode({ sortMode, onSwitchTab, showOnboarding }: Props) {
     }
   }, [hasTakes, tracksEmpty, addTrack]);
 
-  const showTrack = !tracksEmpty || trackRevealed || hasTakes;
-  const showChords = !progressionsEmpty || chordsRevealed;
+  const view = useUIStore((s) => s.arrangeView);
+  const showTrack = view === "track";
+  const showChords = view === "chords" && (!progressionsEmpty || chordsRevealed);
 
   const onboarding = useOnboardingStore();
   const canCoach = onboarding.enabled && showOnboarding && onboarding.globalPhase === 2;
@@ -73,15 +74,13 @@ export function ArrangeMode({ sortMode, onSwitchTab, showOnboarding }: Props) {
 
   return (
     <div className="flex flex-col gap-4 md:grid md:grid-cols-5 md:items-start md:gap-6">
-      {/* Left column — multitrack timeline (2 of 5) */}
-      {showTrack && (
-        <div className="md:col-span-2" ref={timelineRef}>
+      {view === "track" && (
+        <div className="md:col-span-3 md:col-start-2 min-w-0" ref={timelineRef}>
           <TrackTimeline />
         </div>
       )}
 
-      {/* Right column — chord progressions (3 of 5), centred until there is a timeline */}
-      <div className={showTrack ? "md:col-span-3 min-w-0" : "md:col-span-3 md:col-start-2 min-w-0"}>
+      {view === "chords" && <div className="md:col-span-3 md:col-start-2 min-w-0">
         {showChords ? (
           <ProgressionsTab sortMode={sortMode} onSwitchTab={onSwitchTab} showOnboarding={showOnboarding} />
         ) : (
@@ -92,7 +91,7 @@ export function ArrangeMode({ sortMode, onSwitchTab, showOnboarding }: Props) {
             onClick={() => { setChordsRevealed(true); revealChordsForTour(); }}
           />
         )}
-      </div>
+      </div>}
 
       <WriteStickyBar
         recordButtonRef={recordButtonRef}

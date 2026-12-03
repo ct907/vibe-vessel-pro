@@ -270,6 +270,7 @@ interface Props {
 }
 
 export function TransportHeader({ isPlaying, setIsPlaying, tab, setTab, onTabSelect, mode, onSelectMode }: Props) {
+  const arrangeView = useUIStore((s) => s.arrangeView);
   const toolbarExpanded = useUIStore((s) => s.toolbarExpanded);
   const setToolbarExpanded = useUIStore((s) => s.setToolbarExpanded);
   const setChordToolbarOpen = useUIStore((s) => s.setChordToolbarOpen);
@@ -1195,20 +1196,22 @@ export function TransportHeader({ isPlaying, setIsPlaying, tab, setTab, onTabSel
                 boxShadow: "var(--shadow-recess)",
               }}
             >
-              {(["write", "arrange"] as const).map((m) => {
+              {(["lyrics", "chords", "record"] as const).map((m) => {
                 const isOnboardingPhase0 = onboarding.enabled && onboarding.globalPhase === 0;
                 const onChordsOverlay = tab === "chords" || tab === "voicekey";
-                const active = !isOnboardingPhase0 && !onChordsOverlay && mode === m;
-                const LABEL: Record<AppMode, string> = { write: "1. Write and Record", arrange: "2. Arrange" };
+                const current = mode === "write" ? "lyrics" : arrangeView === "track" ? "record" : "chords";
+                const active = !isOnboardingPhase0 && !onChordsOverlay && current === m;
+                const LABEL = { lyrics: "Lyrics", chords: "Chords", record: "Record" };
                 return (
                   <button
                     key={m}
                     onClick={() => {
                       closeChordToolbar();
-                      onSelectMode(m);
+                      if (m !== "lyrics") useUIStore.getState().setArrangeView(m === "record" ? "track" : "chords");
+                      onSelectMode(m === "lyrics" ? "write" : "arrange");
                     }}
                     style={{
-                      padding: "7px 16px",
+                      padding: "7px 12px",
                       border: 0,
                       borderRadius: 7.6,
                       cursor: "pointer",
@@ -1316,7 +1319,7 @@ export function TransportHeader({ isPlaying, setIsPlaying, tab, setTab, onTabSel
               message={
                 mode === "write"
                   ? `That's the tour! ${isDesktop ? "Click" : "Tap"} Arrange to explore the other side.`
-                  : `That's the tour! ${isDesktop ? "Click" : "Tap"} Write and Record to explore the other side.`
+                  : `That's the tour! ${isDesktop ? "Click" : "Tap"} Chords or Record to explore the other views.`
               }
               actionLabel="Finish"
               onAction={() => {

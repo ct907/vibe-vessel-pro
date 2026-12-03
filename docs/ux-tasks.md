@@ -56,7 +56,7 @@ Context: writers may record first and write later, and nobody uses Arrange's cho
 blocks. One song, three layers (lyrics, chords, audio), shown on the same section
 cards. The user picks which layer is maximized; the other two get partial controls.
 
-- 🟡 **E1 Data model rewrite (foundation).** Step 1 done: `migrateToV4` in
+- 🟡 **E1 Data model rewrite (foundation).** Step 1 done: `migrateToV4` and the derived `sectionTimeline` in
   `src/lib/music/timeline.ts` with tests (Dream On fixture, v2 and v1 files). Next: wire
   into load, then switch readers, then delete the mirrors. One record per chord (line, slot,
   startBeat, lengthBeats). Remove the copies on `line.chords` and the Arrange
@@ -66,8 +66,11 @@ cards. The user picks which layer is maximized; the other two get partial contro
 - ✅ **E11 Tempo gate.** New songs start with `tempoSet: false`; the first Record opens
   a tap-tempo dialog (tap pad, time signature, one-tap "Use 92 BPM and record").
   Older saves count as set.
-- ⬜ **E2 View switcher: Lyrics · Chords · Record** replaces "Write and Record /
-  Arrange". Landing "Write" opens Lyrics, "Record" opens Record, "Jam" stays.
+- 🟡 **E2 View switcher: Lyrics · Chords · Record** replaces "Write and Record /
+  Arrange". Step 1 done: the header has the three-way switch on the existing screens
+  (Lyrics = Write; Chords = Arrange chord editor; Record = Arrange timeline, one at a
+  time). Still open: landing "Write"/"Record" entry points, partial layers per view
+  (E3 to E5), Sort mode and Arrange banner removal.
 - ⬜ **E3 Lyrics view** = today's Write. Notes stay a child of the section and are
   **only visible in this view**. The per-section Chords toggle goes away (chord row
   is always the partial layer). Partial chord controls: add by typing, in-key swap,
