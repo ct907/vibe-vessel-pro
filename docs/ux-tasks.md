@@ -78,12 +78,18 @@ cards. The user picks which layer is maximized; the other two get partial contro
 - ⬜ **E7 Cleanup.** One chord toolbar (drop the older floating one), one takes
   list, remove Sort mode and the Arrange banner, remove BPM controls from the main
   menu, move Sound and background pattern into Menu → Appearance / Chords view.
-- 💬 **Open O1 — master timeline.** Bar grid at the song BPM, or seconds with
-  section markers? Record-first writers have no BPM and no chords yet.
-- 💬 **Open O2 — moving a section when audio is attached.** Audio stays put, or
-  moves with its section (ripple)? What happens to a clip that crosses the boundary?
-- 💬 **Open O3 — audio inside a section.** Lyric lines have no time, so in Lyrics
-  view the layer can only mark the whole section. Chords view can be time-accurate.
+- ✅ **O1 resolved — master clock is seconds.** BPM and time signature convert beats
+  to seconds. They must be set before recording; if not set, Record opens a tap-tempo
+  dialog first.
+- ✅ **O2 resolved — sections are bookmarks.** Moving or resizing a section never
+  moves audio; sections move around the audio by timecode.
+- 💬 **O3 — audio inside a section.** Lyric lines have no time, so in Lyrics view the
+  strip marks the whole section. Chords view can be time-accurate.
+- 💬 **O4 — resize** ripples later section tags (assumed) or shrinks the next one?
+- 💬 **O5 — tempo change after recording:** warn and keep audio in place (assumed)?
+- 💬 **O6 — marker snapping:** snap to beat by default, with a toggle (assumed)?
+
+Spec for E1: `docs/data-model-spec.md` (draft).
 
 ### Revised build order
 
@@ -144,4 +150,6 @@ cards. The user picks which layer is maximized; the other two get partial contro
 | 2026-12-03 | Audio keeps its timeline position and shows as a layer across sections, with start/end timecode |
 | 2026-12-03 | Notes are a child of the section and exist only in Lyrics view |
 | 2026-12-03 | Chord data is rewritten to one record per chord, whichever UI is built |
+| 2026-12-03 | Master clock is seconds; BPM/time signature must be set before recording (tap-tempo dialog if unset) |
+| 2026-12-03 | Sections are bookmarks on the clock; moving/resizing a section never moves audio |
 | 2026-12-03 | Chord row visible by default; tutorial opt-in; new song starts with "Start writing…" |
