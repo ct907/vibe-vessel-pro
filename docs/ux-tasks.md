@@ -44,7 +44,7 @@ Check this file before starting UX work. Tick items off and add new decisions he
   becomes a custom section. Keyboard only; mobile uses the toolbar.
 - ✅ **B4 Rename "Add Lyrics Section" → "Add".** It expands into a toolbar with the
   section types, and leaves room for other things later.
-- ⬜ **B5 Floating toolbar: one Add + one Edit.** Edit shows what it targets by a
+- 🟡 **B5 Floating toolbar: one Add + one Edit.** Step 1 done: bottom bar is Record · Edit · Add; Edit acts on the blue-highlighted section (type, colour, up/down, duplicate, two-tap delete) and does not steal focus from the lyric line. Still in the ⋮ menu: key change, sound, notes toggle, rename custom. Edit for selected lines / a chord comes with C1 and the chord work. Edit shows what it targets by a
   **blue highlight** on the section / selected lines / chord, not by text. Move the section ⋮ menu items
   (move, change type, duplicate, colour, key change, sound, delete) into the Edit
   side of the toolbar. Trial it and compare with the menu. Toolbar buttons must not
