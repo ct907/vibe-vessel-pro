@@ -124,6 +124,16 @@ Default: *Keep beats* when audio exists, *Rescale beats* when it doesn't. **ASSU
 
 ## Migration
 
+- **Lyric-only sections** (no chords, so no time in the old model) get a guessed length:
+  each lyric line is `beatsPerBar` bars, so 4/4 gives 4 bars per line and 3/4 gives 3.
+  A stand-in until chords sit on the lyric rows; the user can resize it.
+- **Every open path goes through `loadFromJSON`** (autosave, recents, `.zip` files,
+  Drive, offline versions), so conversion happens in one place. The existing v1 and
+  v2 upgrades run first, then `migrateToV4`.
+- **Originals are never overwritten on open.** Conversion is in memory. The first save
+  after an upgrade also keeps the pre-upgrade copy as a saved version, so a user can
+  go back. `.zip` backups on the user's disk are untouched until they export again.
+
 - Saved format version bumps. Old versions stay readable; only the new one is written.
 - For each section: merge chord data (prefer `section.chords`; fall back to
   `line.chords` / `pattern.chords` when missing), then derive `startSec` from the

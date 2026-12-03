@@ -57,7 +57,7 @@ blocks. One song, three layers (lyrics, chords, audio), shown on the same sectio
 cards. The user picks which layer is maximized; the other two get partial controls.
 
 - 🟡 **E1 Data model rewrite (foundation).** Step 1 done: `migrateToV4` in
-  `src/lib/music/timeline.ts` with tests (Dream On fixture round-trips). Next: wire
+  `src/lib/music/timeline.ts` with tests (Dream On fixture, v2 and v1 files). Next: wire
   into load, then switch readers, then delete the mirrors. One record per chord (line, slot,
   startBeat, lengthBeats). Remove the copies on `line.chords` and the Arrange
   pattern blocks (116 reads in 15 files, ~80 lines of mirror syncing in

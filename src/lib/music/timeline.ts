@@ -1,8 +1,13 @@
 import type { ChordSymbol } from "@/lib/music/chords";
 import { patternPlayBeats, type LyricLine, type Section, type SerializedSong } from "@/store/song";
 
-/** Lyric-only sections had no time in the old arrangement; they get this much on the clock. */
-export const EMPTY_SECTION_BARS = 4;
+/**
+ * Lyric-only sections had no time in the old arrangement. Guess a length from the
+ * time signature: each lyric line gets `beatsPerBar` bars (4/4 -> 4 bars, 3/4 -> 3 bars).
+ * A stand-in until chords are placed on the lyric rows.
+ */
+export const lyricOnlySectionBeats = (lineCount: number, beatsPerBar: number) =>
+  Math.max(1, lineCount) * beatsPerBar * beatsPerBar;
 
 /** Where a chord lands when its old data gave no beat position. */
 const FALLBACK_CHORD_BEATS = 4;
@@ -49,7 +54,7 @@ export function migrateToV4(song: SerializedSong): SongV4 {
       offsets.set(p.id, accBeats);
       accBeats += patternPlayBeats(p);
     }
-    const lengthBeats = patterns.length ? accBeats : EMPTY_SECTION_BARS * beatsPerBar;
+    const lengthBeats = patterns.length ? accBeats : lyricOnlySectionBeats(sec.lines.length, beatsPerBar);
 
     const records: ChordRecord[] = [];
     const seen = new Set<string>();
@@ -63,15 +68,30 @@ export function migrateToV4(song: SerializedSong): SongV4 {
     };
 
     if (sec.chords.length > 0) {
+      // Older loads can leave one chord as two entries (a lyric-only copy and a block-only copy)
+      // whose link survives only as the block chord's mirrorId. Merge them back into one.
+      const patternChords = new Map(patterns.flatMap((p) => p.chords.map((c) => [c.id, c] as const)));
+      const byId = new Map(sec.chords.map((c) => [c.id, c] as const));
+      const mergedLyrics = new Map<string, NonNullable<(typeof sec.chords)[number]["lyricsPlacement"]>>();
       for (const sc of sec.chords) {
+        if (!sc.progressionPlacement || sc.lyricsPlacement) continue;
+        const partner = byId.get(patternChords.get(sc.id)?.mirrorId ?? "");
+        if (partner && partner !== sc && partner.lyricsPlacement && !partner.progressionPlacement) {
+          mergedLyrics.set(sc.id, partner.lyricsPlacement);
+          seen.add(partner.id);
+        }
+      }
+      for (const sc of sec.chords) {
+        if (seen.has(sc.id)) continue;
         const pp = sc.progressionPlacement;
+        const lp = sc.lyricsPlacement ?? mergedLyrics.get(sc.id);
         const base = pp ? offsets.get(pp.patternId) : undefined;
         const rec: ChordRecord = {
           id: sc.id,
           chord: sc.chord,
-          lineId: sc.lyricsPlacement?.lineId ?? null,
+          lineId: lp?.lineId ?? null,
           row: null,
-          slot: sc.lyricsPlacement?.slotIndex ?? null,
+          slot: lp?.slotIndex ?? null,
           startBeat: pp && base != null ? base + pp.startBeat : -1,
           lengthBeats: pp?.lengthBeats ?? FALLBACK_CHORD_BEATS,
         };
