@@ -1623,6 +1623,7 @@ export function LyricsTab({ onSwitchTab, showOnboarding = true }: LyricsTabProps
     prog?: { patternId: string; chordId: string };
   } | null>(null);
   const [pickerQuery, setPickerQuery] = useState("");
+  const jamAdvanceRef = useRef<{ sectionId: string; lineId: string; slotIndex: number } | null>(null);
   const chordInputMode = useUIStore((s) => s.chordInputMode);
   const jamPicker = picker && !picker.prog && !picker.anchorId && chordInputMode === "jam" ? picker : null;
 
@@ -2711,8 +2712,22 @@ export function LyricsTab({ onSwitchTab, showOnboarding = true }: LyricsTabProps
             const lineIdx = sec ? sec.lines.findIndex((l) => l.id === jamPicker.lineId) : -1;
             return `${getSectionDisplayName(sections, jamPicker.sectionId)}${lineIdx >= 0 ? ` line ${lineIdx + 1}` : ""}`;
           })()}
-          onCommit={handlePickBatch}
-          onClose={() => setPicker(null)}
+          key={jamPicker.lineId}
+          existing={(() => {
+            const sec = sections.find((s) => s.id === jamPicker.sectionId);
+            return sec ? getLineChordsViaSSOT(sec, jamPicker.lineId).map((a) => a.chord.display) : [];
+          })()}
+          onCommit={(chords) => {
+            handlePickBatch(chords);
+            const sec = sections.find((s) => s.id === jamPicker.sectionId);
+            const next = sec?.lines[(sec?.lines.findIndex((l) => l.id === jamPicker.lineId) ?? -1) + 1];
+            if (next) jamAdvanceRef.current = { sectionId: jamPicker.sectionId, lineId: next.id, slotIndex: 0 };
+          }}
+          onClose={() => {
+            const to = jamAdvanceRef.current;
+            jamAdvanceRef.current = null;
+            setPicker(to);
+          }}
           targetSelector={`[data-line-id="${jamPicker.lineId}"]`}
           headerRef={isMobile ? focusedEditorHeaderRef : chordPickerHeaderRef}
         />

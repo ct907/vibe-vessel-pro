@@ -2377,7 +2377,7 @@ export function ProgressionsTab({ onSwitchTab: _onSwitchTab, showOnboarding = tr
         return (
           <JamCanvas
             sectionId={sid}
-            targetLabel={`${getSectionDisplayName(sections, sid)}${blockIdx >= 0 ? ` block ${blockIdx + 1}` : ""}`}
+            targetLabel={`${getSectionDisplayName(sections, sid)}${blockIdx >= 0 ? ` line ${blockIdx + 1}` : ""}`}
             onCommit={(chords) => {
               const { addChordToPatternSlot } = useSongStore.getState();
               withHistoryGroup(() =>
@@ -2406,7 +2406,7 @@ export function ProgressionsTab({ onSwitchTab: _onSwitchTab, showOnboarding = tr
           const pat = progression.find((p) => p.id === picker.patternId);
           const sid = pat?.sectionId ?? pat?.id ?? "";
           const blockIdx = progression.filter((p) => (p.sectionId ?? p.id) === sid).findIndex((p) => p.id === picker.patternId);
-          return `${getSectionDisplayName(sections, sid)}${blockIdx >= 0 ? ` block ${blockIdx + 1}` : ""}`;
+          return `${getSectionDisplayName(sections, sid)}${blockIdx >= 0 ? ` line ${blockIdx + 1}` : ""}`;
         })()}
         onNudge={(dir) => {
           if (picker?.replaceChordId) useSongStore.getState().movePatternChord(picker.patternId, picker.replaceChordId, dir);
