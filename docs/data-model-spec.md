@@ -20,7 +20,8 @@ defaults where you haven't decided yet.
 - Keeps `bpm`, `beatsPerBar`, `beatUnit`.
 - **Adds `tempoSet: boolean`.** False for a new song until the user taps or types a
   tempo. Pressing Record (or placing a section marker on audio) while false opens the
-  tap-tempo dialog first, with "Use 92" as the quick exit.
+  tap-tempo dialog first, with "Use 92" as the quick exit. The dialog also shows the
+  time signature, prefilled with 4/4 and optional to change. It never blocks.
 - **Adds `endSec`.** Where the song ends. Defaults to the end of the last section.
 
 ### Section
@@ -28,6 +29,9 @@ defaults where you haven't decided yet.
   `startSec` to the next section's `startSec` (the last one to `endSec`).
   **Length is derived, never stored.** That removes the "two numbers that can
   disagree" problem.
+- **Adds optional `beatsPerBar` / `beatUnit`.** Overrides the song's time signature
+  for this section only. Bars are measured from the section start, so a section can
+  change meter without moving anything on the clock.
 - Keeps type, label, colour, notes, key change, sound settings, `lines[]`.
 - **Removes** `chordsVisible` (the chord row is always shown; later views decide emphasis).
 
@@ -63,16 +67,57 @@ defaults where you haven't decided yet.
 | Edit | Sections | Chords | Audio |
 |---|---|---|---|
 | Add section | Inserted **after the focused section**; later tags shift later by its length | n/a | stays |
-| Resize a section (longer or shorter) | Later tags shift by the difference (**ASSUMED**: ripple) | stay at their beats | stays |
+| Resize a section | Longer: later tags shift later. Shorter: later tags shift earlier (see open question 1 for wording) | stay at their beats | stays |
 | Reorder sections | Durations kept; tags re-laid in the new order, starting at the first tag's time | travel with their section | stays |
 | Drop a marker on audio at time *t* | The section containing *t* is split; new tag at *t* | chords before/after *t* stay with their half | stays |
 | Delete a section | Later tags shift earlier | deleted with it | stays |
-| Change BPM, **no audio exists** | **ASSUMED**: tags rescale so bar counts are kept | unchanged in beats | n/a |
-| Change BPM, **audio exists** | Tags stay at the same seconds | keep their beat positions, so their seconds change | stays; user is warned first |
+| Change BPM, **no audio exists** | Tags rescale so bar counts are kept | unchanged in beats | n/a |
+| Change BPM, **audio exists** | User picks (see "Tempo change with audio") | follow the choice | follows the choice |
+| Change time signature | Tags stay at the same seconds | user picks (see "Time signature change") | stays |
 
 The effect to expect: after a reorder, a recorded verse sits under whatever section now
 occupies its time. An explicit "move audio with this section" action can come later; it
 is not the default.
+
+## Tempo change with audio
+
+Changing BPM while clips exist opens a dialog with two intents:
+
+1. **Stretch my recordings to the new tempo.** The default. Every clip and section tag
+   scales by `oldBpm / newBpm`, so audio, chords and sections stay aligned.
+   - **Preview first.** Playback uses the browser's pitch-preserving rate change
+     (`preservesPitch`), so nothing is rendered while the user is deciding.
+   - **Bake on confirm.** An offline render replaces the clip's audio once, so it costs
+     no memory or CPU afterwards. This needs a time-stretch library (WASM); the app has
+     none today.
+   - The original is kept for Undo for this session. After a reload, the baked version is
+     all that remains (keeps storage use flat). **ASSUMED.**
+2. **Fix the grid to match my recording.** For a mis-tapped tempo: audio and section
+   tags stay put, only the BPM label changes, so chords re-time against the audio.
+
+## Time signature change
+
+Offered with a scope picker (whole song, or this section only). Seconds never change,
+so audio and section tags never move. For chords, the user picks:
+
+- **Rescale beats** (shrink or inflate by the signature ratio): chords keep their bar
+  positions. Their seconds change, so with audio present this drifts against it.
+- **Keep beats**: chords keep their beat values and bar lines move. Seconds are
+  unchanged, so this is audio-safe. Chords can run past the end of their lyric line's
+  chord row and continue onto an overflow row.
+
+Default: *Keep beats* when audio exists, *Rescale beats* when it doesn't. **ASSUMED.**
+
+## Markers and input latency
+
+- A marker (tap during recording, or dropped on the waveform) snaps to the nearest beat,
+  after subtracting the input latency, so the tap lands where the singer meant it.
+- **Latency compensation is new.** The app has none today (only a "high latency mode"
+  for Bluetooth playback). Plan: estimate from the audio context and input track, show
+  the estimate in settings with a manual offset, and apply it to every new clip's
+  `startSec` and to marker taps.
+- **Fine sync:** each marker and clip gets a nudge control (small steps in
+  milliseconds, with a beat-fraction mode) for manual alignment afterwards.
 
 ## Migration
 
@@ -96,8 +141,10 @@ is not the default.
 
 ## Open questions
 
-1. Resize ripples later tags, or shrinks the next section? (**ASSUMED**: ripple.)
-2. Markers snap to the nearest beat by default? A free-tempo voice memo drifts off the
-   grid, so this should be a toggle. (**ASSUMED**: snap on, with a toggle.)
-3. BPM change with audio present: warn and keep audio in place (**ASSUMED**), or offer
-   to stretch the audio?
+1. **Resize wording.** I read "grows → the next section moves later; shrinks → the next
+   section moves earlier" (ripple). Your note said the section moves "to the left" when
+   it grows. Please confirm it is the next section that shifts later (right).
+2. Should the stretch limit be capped (for example ±25%), since voice quality drops
+   with extreme ratios?
+3. Is "keep the original for Undo this session only" right, or should clips be able to
+   revert to their original recording after a reload (doubles storage)?

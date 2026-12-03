@@ -75,6 +75,11 @@ cards. The user picks which layer is maximized; the other two get partial contro
 - ⬜ **E6 Audio layer in Lyrics/Chords.** Audio keeps its timeline position. Each
   section card shows the clips that cross it as a layer, with a small start–end
   timecode label. Tapping it opens Record view on that clip.
+- ⬜ **E8 Latency compensation.** Estimate input latency, manual offset in settings,
+  applied to clip starts and marker taps. New work (none exists).
+- ⬜ **E9 Audio stretch.** Pitch-preserving preview, offline bake on confirm. Needs a
+  WASM time-stretch library. New work.
+- ⬜ **E10 Time signature per section**, with the rescale/keep-beats prompt.
 - ⬜ **E7 Cleanup.** One chord toolbar (drop the older floating one), one takes
   list, remove Sort mode and the Arrange banner, remove BPM controls from the main
   menu, move Sound and background pattern into Menu → Appearance / Chords view.
@@ -85,9 +90,9 @@ cards. The user picks which layer is maximized; the other two get partial contro
   moves audio; sections move around the audio by timecode.
 - 💬 **O3 — audio inside a section.** Lyric lines have no time, so in Lyrics view the
   strip marks the whole section. Chords view can be time-accurate.
-- 💬 **O4 — resize** ripples later section tags (assumed) or shrinks the next one?
-- 💬 **O5 — tempo change after recording:** warn and keep audio in place (assumed)?
-- 💬 **O6 — marker snapping:** snap to beat by default, with a toggle (assumed)?
+- 💬 **O4 — resize:** next section shifts later when this one grows, earlier when it shrinks (confirm wording; see spec).
+- ✅ **O5 resolved — tempo change with audio:** dialog offers stretch (preview, then bake) or fix-the-grid.
+- ✅ **O6 resolved — markers** snap to the nearest beat with input-latency compensation, plus a fine nudge control.
 
 Spec for E1: `docs/data-model-spec.md` (draft).
 
@@ -152,4 +157,8 @@ Spec for E1: `docs/data-model-spec.md` (draft).
 | 2026-12-03 | Chord data is rewritten to one record per chord, whichever UI is built |
 | 2026-12-03 | Master clock is seconds; BPM/time signature must be set before recording (tap-tempo dialog if unset) |
 | 2026-12-03 | Sections are bookmarks on the clock; moving/resizing a section never moves audio |
+| 2026-12-03 | Tempo gate also shows time signature (optional, default 4/4); per-section time signature allowed, clock stays seconds |
+| 2026-12-03 | Tempo change with audio: stretch with preview, bake on confirm (plus "fix the grid" option) |
+| 2026-12-03 | Markers snap to nearest beat with latency compensation; fine nudge for manual sync |
+| 2026-12-03 | Time signature change offers rescale or keep-beats for chords |
 | 2026-12-03 | Chord row visible by default; tutorial opt-in; new song starts with "Start writing…" |
