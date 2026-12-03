@@ -82,6 +82,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ConfirmDeleteDialog } from "@/components/common/ConfirmDeleteDialog";
+import { dropSelectedLines, copyLines, cutLines, deleteLines, pasteLines } from "@/lib/line-clipboard";
 import { sectionTintStyle, SectionColorPicker, SECTION_COLOR_KEYS } from "@/components/section/SectionColorPicker";
 import { KeyChangeSticker } from "@/components/section/KeyChangeSticker";
 import { SectionToggleButton } from "@/components/section/SectionToggleButton";
@@ -178,6 +179,18 @@ interface LineRowProps {
   effectiveOffset: number;
 }
 
+function MoveDropZone({ label, onDrop }: { label: string; onDrop: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onDrop}
+      className="my-1 flex h-9 w-full items-center justify-center rounded-md border-2 border-dashed border-[var(--primary)]/60 bg-[var(--primary)]/5 type-label font-semibold text-[var(--primary)]"
+    >
+      {label}
+    </button>
+  );
+}
+
 function LineRow({
   sectionId,
   section,
@@ -240,6 +253,15 @@ function LineRow({
     useUIStore.getState().setActiveSectionId(id);
     const firstLineId = useSongStore.getState().sections.find((x) => x.id === id)?.lines[0]?.id;
     if (firstLineId) focusLineAt(firstLineId, 0);
+  };
+  const lineSel = useUIStore((s) => s.lineSel);
+  const movingLines = useUIStore((s) => s.movingLines);
+  const selecting = lineSel?.sectionId === sectionId;
+  const lineSelected = selecting && lineSel!.ids.includes(line.id);
+  const toggleLineSelected = () => {
+    if (!lineSel || lineSel.sectionId !== sectionId) return;
+    const ids = lineSelected ? lineSel.ids.filter((x) => x !== line.id) : [...lineSel.ids, line.id];
+    useUIStore.getState().setLineSel({ sectionId, ids });
   };
   const isMobile = useIsMobile();
   const sheetOpen = useUIStore((s) => s.focusedEditorOpen);
@@ -363,8 +385,10 @@ function LineRow({
         // not (yet) their own line — mark them so the single-block view reads
         // correctly. Typing a lyric promotes the row into a real line.
         line._isChordOverflow && "border-l-2 border-[var(--cocoa)]/15 pl-2",
+        lineSelected && "rounded-md bg-[oklch(0.93_0.04_245)] px-2 -mx-2",
       )}
       data-line-id={line.id}
+      data-line-selected={lineSelected ? "" : undefined}
     >
       {/* CHORD ROW + edit pencil. Each slot is its own Droppable so pangea's
           contiguous-index requirement is naturally satisfied (each slot holds
@@ -577,7 +601,23 @@ function LineRow({
 
       {/* LYRIC INPUT — hidden for instrumental sections (chord rows only). */}
       {section.type !== "instrumental" && (<>
-      <div className="relative flex items-center rounded-sm">
+      <div className="relative flex items-center gap-2 rounded-sm">
+        {selecting && (
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={lineSelected}
+            aria-label={lineSelected ? "Deselect line" : "Select line"}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={toggleLineSelected}
+            className={cn(
+              "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2",
+              lineSelected ? "border-[var(--primary)] bg-[var(--primary)] text-white" : "border-[var(--ink-soft)]/50",
+            )}
+          >
+            {lineSelected && <Check className="h-4 w-4" />}
+          </button>
+        )}
         {isFocused && (
           <button
             onMouseDown={(e) => e.preventDefault()}
@@ -658,6 +698,14 @@ function LineRow({
             }
           }}
           onKeyDown={(e) => {
+            if (e.key === "Escape" && !slashMenu) {
+              e.preventDefault();
+              // Keep this same keypress from reaching the document-level selection handler.
+              e.nativeEvent.stopPropagation();
+              useUIStore.getState().setLineSel({ sectionId, ids: [line.id] });
+              lyricInputRef.current?.blur();
+              return;
+            }
             if (slashMenu) {
               if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                 e.preventDefault();
@@ -785,6 +833,9 @@ function LineRow({
       </div>
       <div aria-hidden="true" style={{ height: 1, background: "var(--cocoa)" }} />
       </>)}
+      {movingLines && !lineSelected && !(lineSel && lineSel.ids.includes(line.id)) && (
+        <MoveDropZone label="Drop here" onDrop={() => dropSelectedLines(sectionId, line.id)} />
+      )}
 
       {/* "/" on an empty line → new section dialog */}
       <Dialog
@@ -1073,6 +1124,7 @@ function SectionCard({
   );
 
   const isActiveSection = useUIStore((st) => st.activeSectionId === section.id) && total > 1;
+  const movingLines = useUIStore((st) => st.movingLines);
 
   return (
     <div
@@ -1320,6 +1372,9 @@ function SectionCard({
                 <DropdownMenuItem onClick={() => duplicateSection(section.id)}>
                   <Copy className="h-4 w-4" /> Duplicate section
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => useUIStore.getState().setLineSel({ sectionId: section.id, ids: [] })}>
+                  <Check className="h-4 w-4" /> Select lines…
+                </DropdownMenuItem>
                 {isMobile && (
                   <>
                     <DropdownMenuSeparator />
@@ -1385,6 +1440,10 @@ function SectionCard({
       </div>
       {!sortMode && isMobile && <div className="flex items-center gap-2 pb-2">{sectionToggles}</div>}
       </div>
+
+      {movingLines && (
+        <MoveDropZone label={section.collapsed ? "Drop at start of this section" : "Drop at top of section"} onDrop={() => dropSelectedLines(section.id, null)} />
+      )}
 
       {/* Section notes */}
       <Collapsible open={notesOpen} onOpenChange={(o) => setSectionNotesOpen(section.id, o)}>
@@ -1899,6 +1958,7 @@ export function LyricsTab({ sortMode = false, onSwitchTab, showOnboarding = true
   const handleLineTextFocus = (sectionId: string, lineId: string) => {
     setFocusedLineInfo({ sectionId, lineId });
     useUIStore.getState().setActiveSectionId(sectionId);
+    useUIStore.getState().setActiveLineId(lineId);
     if (onboardingEnabled && lyricsStep === 1) setLyricsStep(2);
   };
   const handleLineTextBlur = () =>
@@ -2452,6 +2512,57 @@ export function LyricsTab({ sortMode = false, onSwitchTab, showOnboarding = true
     document.addEventListener("keydown", handleKey);
     return () => document.removeEventListener("keydown", handleKey);
   }, [activeChordId, lyricMultiSelected, chordClipboard, pasteMode, handleCopyChords, handleCutChords, handlePasteRequest]);
+
+  // Line selection (Notion-style): arrows move or extend it, Esc clears, Enter edits,
+  // Delete removes, and Ctrl/Cmd C, X, V copy, cut and paste whole lines.
+  const lineSel = useUIStore((st) => st.lineSel);
+  useEffect(() => {
+    if (!lineSel) return;
+    const onKey = (e: KeyboardEvent) => {
+      const el = document.activeElement as HTMLElement | null;
+      if (el && (el.tagName === "TEXTAREA" || el.tagName === "INPUT" || el.isContentEditable)) return;
+      const ui = useUIStore.getState();
+      const sec = useSongStore.getState().sections.find((x) => x.id === lineSel.sectionId);
+      if (!sec) return;
+      const ids = lineSel.ids;
+      const mod = e.metaKey || e.ctrlKey;
+      const key = e.key.toLowerCase();
+      if (e.key === "Escape") {
+        e.preventDefault();
+        if (ui.movingLines) ui.setMovingLines(false);
+        else ui.setLineSel(null);
+      } else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && ids.length) {
+        e.preventDefault();
+        const idx = sec.lines.findIndex((l) => l.id === ids[ids.length - 1]);
+        const next = sec.lines[idx + (e.key === "ArrowDown" ? 1 : -1)];
+        if (!next) return;
+        ui.setLineSel({ sectionId: sec.id, ids: e.shiftKey ? [...ids.filter((x) => x !== next.id), next.id] : [next.id] });
+      } else if (e.key === "Enter" && ids.length) {
+        e.preventDefault();
+        ui.setLineSel(null);
+        setTimeout(() => document.querySelector<HTMLTextAreaElement>(`[data-lyric-input="${ids[0]}"]`)?.focus(), 0);
+      } else if ((e.key === "Backspace" || e.key === "Delete") && ids.length) {
+        e.preventDefault();
+        deleteLines(sec.id, ids, "both");
+        ui.setLineSel(null);
+      } else if (mod && key === "c" && ids.length) {
+        e.preventDefault();
+        copyLines(sec.id, ids, "both");
+      } else if (mod && key === "x" && ids.length) {
+        e.preventDefault();
+        cutLines(sec.id, ids, "both");
+        ui.setLineSel(null);
+      } else if (mod && key === "v" && ids.length) {
+        e.preventDefault();
+        const order = sec.lines.map((l) => l.id);
+        const last = order.filter((id) => ids.includes(id)).pop()!;
+        const created = pasteLines(sec.id, last);
+        ui.setLineSel(created.length ? { sectionId: sec.id, ids: created } : lineSel);
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [lineSel]);
 
   // Tapping anywhere outside a chord, its overlay icons, the chord-editing
   // toolbar/menu, or any open menu/sheet clears the active-chord selection.

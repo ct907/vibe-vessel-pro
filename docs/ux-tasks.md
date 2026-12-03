@@ -49,7 +49,7 @@ Check this file before starting UX work. Tick items off and add new decisions he
   (move, change type, duplicate, colour, key change, sound, delete) into the Edit
   side of the toolbar. Trial it and compare with the menu. Toolbar buttons must not
   steal focus from the lyric field. (Report 3.4, 3.5)
-- ⬜ **B6 Explicit "Split section here"** as its own item, never implied by Add.
+- ✅ **B6 Explicit "Split section here"** as its own item in the Edit panel; splits at the line you are on, never implied by Add.
 
 ## E. Views rework — replaces Arrange mode (decided, not built)
 
@@ -120,14 +120,14 @@ Spec for E1: `docs/data-model-spec.md` (draft).
 
 ## C. Multi-line selection and moving lines (decided, details in discussion)
 
-- ⬜ **C1 Row selection (Notion-style block selection).** Inside a line, normal text
+- 🟡 **C1 Row selection (Notion-style block selection).** Inside a line, normal text
   selection. Esc or dragging past the edge selects whole lines; Shift+↑/↓ extends;
   on mobile long-press then tap more. Lines and chord rows are selected as pairs
-  (line A, chord A, line B, chord B).
-- ⬜ **C2 Typed clipboard.** Cut, copy and paste lyrics only, chords only, or both,
+  (line A, chord A, line B, chord B). Built: Esc on a line selects it, Shift+↑/↓ extends, ↑/↓ moves, Enter edits, Delete removes; section menu "Select lines…" shows checkboxes for touch. Selection stays inside one section. Not built: drag past the edge, long-press, selecting across sections.
+- ✅ **C2 Typed clipboard.** Cut, copy and paste lyrics only, chords only, or both,
   so chords can be separated from their lines and the reverse. Pasting **both**
   inserts new lines after the target line.
-- ⬜ **C3 Move lines flow.** Section menu → select lines with checkboxes → "Move" →
+- ✅ **C3 Move lines flow.** Section menu → select lines with checkboxes → "Move" →
   scroll to the destination → tap a row's drop zone → the lines land after it.
   Needs a "top of section" drop target. (Report 2.1)
 

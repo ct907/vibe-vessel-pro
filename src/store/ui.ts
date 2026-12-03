@@ -21,6 +21,11 @@ export interface WhyChordRequest {
 export type TabName = "lyrics" | "chords" | "progressions" | "recordings" | "voicekey";
 
 /** Direction A primary navigation: Capture (write) ↔ Refine (arrange). */
+export interface LineClip {
+  mode: "lyrics" | "chords" | "both";
+  items: { text: string; chords: { chord: ChordSymbol; slotIndex: number }[] }[];
+}
+
 export type AppMode = "write" | "arrange";
 /** Arrange sub-view, chosen in the song-meta row. */
 export type ArrangeView = "track" | "chords";
@@ -59,6 +64,18 @@ interface UIState {
   activeTab: TabName | null;
   setActiveTab: (tab: TabName | null) => void;
   /** Section that last held the caret; "Add" inserts after it. Not persisted. */
+  /** Lyric line that last held the caret. Not persisted. */
+  activeLineId: string | null;
+  setActiveLineId: (id: string | null) => void;
+  /** Lines picked for copy / cut / move, inside one section. Rows show checkboxes while this is set. */
+  lineSel: { sectionId: string; ids: string[] } | null;
+  setLineSel: (sel: { sectionId: string; ids: string[] } | null) => void;
+  /** True while the user is choosing where the selected lines should land. */
+  movingLines: boolean;
+  setMovingLines: (v: boolean) => void;
+  /** What was last copied: lyrics, chords or both, as per-line items. */
+  lineClip: LineClip | null;
+  setLineClip: (c: LineClip | null) => void;
   activeSectionId: string | null;
   setActiveSectionId: (id: string | null) => void;
   mode: AppMode;
@@ -89,6 +106,14 @@ export const useUIStore = create<UIState>()(persist((set) => ({
   setWhyChord: (req) => set({ whyChord: req }),
   activeTab: null,
   setActiveTab: (tab) => set({ activeTab: tab }),
+  activeLineId: null,
+  setActiveLineId: (activeLineId) => set({ activeLineId }),
+  lineSel: null,
+  setLineSel: (lineSel) => set({ lineSel }),
+  movingLines: false,
+  setMovingLines: (movingLines) => set({ movingLines }),
+  lineClip: null,
+  setLineClip: (lineClip) => set({ lineClip }),
   activeSectionId: null,
   setActiveSectionId: (activeSectionId) => set({ activeSectionId }),
   mode: "write",
