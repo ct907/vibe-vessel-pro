@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { useUIStore } from "@/store/ui";
 import { nanoid } from "nanoid";
 import { cn } from "@/lib/utils";
 import { Plus, Trash2, Timer, GripVertical, Copy, Star, Repeat, Upload, X, MoreVertical, SlidersHorizontal, Scissors, ChevronDown } from "lucide-react";
@@ -456,6 +457,12 @@ export function TrackTimeline() {
   };
 
   const [selected, setSelected] = useState<{ trackId: string; blobId: string } | null>(null);
+  const pendingClip = useUIStore((st) => st.pendingClip);
+  useEffect(() => {
+    if (!pendingClip) return;
+    setSelected(pendingClip);
+    useUIStore.getState().setPendingClip(null);
+  }, [pendingClip]);
   const [hoverTrackId, setHoverTrackId] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);

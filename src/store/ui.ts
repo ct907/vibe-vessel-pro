@@ -73,6 +73,9 @@ interface UIState {
   /** True while the user is choosing where the selected lines should land. */
   movingLines: boolean;
   setMovingLines: (v: boolean) => void;
+  /** A clip to select when Record view opens, set by tapping an audio chip. */
+  pendingClip: { trackId: string; blobId: string } | null;
+  setPendingClip: (c: { trackId: string; blobId: string } | null) => void;
   /** What was last copied: lyrics, chords or both, as per-line items. */
   lineClip: LineClip | null;
   setLineClip: (c: LineClip | null) => void;
@@ -112,6 +115,8 @@ export const useUIStore = create<UIState>()(persist((set) => ({
   setLineSel: (lineSel) => set({ lineSel }),
   movingLines: false,
   setMovingLines: (movingLines) => set({ movingLines }),
+  pendingClip: null,
+  setPendingClip: (pendingClip) => set({ pendingClip }),
   lineClip: null,
   setLineClip: (lineClip) => set({ lineClip }),
   activeSectionId: null,

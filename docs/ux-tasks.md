@@ -83,7 +83,7 @@ cards. The user picks which layer is maximized; the other two get partial contro
   ruler). Takes list lives here only.
 - ✅ **E6 Audio layer in Lyrics/Chords.** Recording in any view keeps the take and also lays a copy on the first track (end of existing audio). Each section shows a chip per clip crossing it with start–end timecode; tapping opens Record view (does not yet select that clip). Whole-section granularity (O3). Audio keeps its timeline position. Each
   section card shows the clips that cross it as a layer, with a small start–end
-  timecode label. Tapping it opens Record view on that clip.
+  timecode label. Tapping it opens Record view with that clip selected.
 - ⬜ **E8 Latency compensation.** Estimate input latency, manual offset in settings,
   applied to clip starts and marker taps. New work (none exists).
 - ⬜ **E9 Audio stretch.** Pitch-preserving preview, offline bake on confirm, ±25% cap
@@ -144,8 +144,7 @@ Spec for E1: `docs/data-model-spec.md` (draft).
   from Arrange. (Report 4.3)
 - ✅ **D5 Key vs Transpose wording.** Apply live, no "Save Settings", hint "Moves all
   chords". (Report 4.4)
-- ⬜ **D6 Arrange leftovers.** "Lyrics tab" wording in the banner. The sticky bar
-  covers the chord cells. (Report 4.5)
+- ✅ **D6 Arrange leftovers.** The banner wording is gone with the banner; the Chords view shares the Lyrics view's page padding under the sticky bar.
 - ✅ **D7 Small ones.** "Rhymes" button is labelled; the tagline dots stay with their chips; paste drops the trailing empty line. ↑/↓ already move between lines at the line edge, so that stays.
 - ✅ **D8 Coach marks** drop below their anchor instead of covering the Song Title field.
 

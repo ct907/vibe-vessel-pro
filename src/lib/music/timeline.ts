@@ -42,6 +42,7 @@ export interface SectionClipRef {
   trackName: string;
   color: string;
   clipIndex: number;
+  blobId: string;
   startSec: number;
   endSec: number;
 }
@@ -53,7 +54,7 @@ export function clipsOverSection(span: { startSec: number; endSec: number }, tra
     t.clips.forEach((c, clipIndex) => {
       const end = clipEndSec(c);
       if (end > span.startSec && c.startSec < span.endSec) {
-        out.push({ trackId: t.id, trackName: t.name, color: t.color, clipIndex, startSec: c.startSec, endSec: end });
+        out.push({ trackId: t.id, trackName: t.name, color: t.color, clipIndex, blobId: c.blobId, startSec: c.startSec, endSec: end });
       }
     });
   }

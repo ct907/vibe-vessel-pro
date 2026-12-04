@@ -28,6 +28,7 @@ export function SectionAudioStrip({ sectionId }: { sectionId: string }) {
           type="button"
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
+            useUIStore.getState().setPendingClip({ trackId: c.trackId, blobId: c.blobId });
             useUIStore.getState().setArrangeView("track");
             useUIStore.getState().setMode("arrange");
           }}

@@ -691,9 +691,7 @@ function LineRow({
             // literal slash mid-lyric ("24/7", "and/or") types normally.
             if (data === "/" && line.text === "") {
               e.preventDefault();
-              setSlashType("verse");
-              setSlashCustomLabel("");
-              setSlashDialog(true);
+              setSlashMenu({ query: "", index: 0 });
               return;
             }
             // Soft-keyboard Enter arrives as an insertLineBreak beforeinput with
