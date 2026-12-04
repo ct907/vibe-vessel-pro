@@ -88,7 +88,6 @@ import { dropSelectedLines, copyLines, cutLines, deleteLines, pasteLines } from 
 import { sectionTintStyle, SectionColorPicker, SECTION_COLOR_KEYS } from "@/components/section/SectionColorPicker";
 import { KeyChangeSticker } from "@/components/section/KeyChangeSticker";
 import { SectionToggleButton } from "@/components/section/SectionToggleButton";
-import { ChordActionRow } from "@/components/chord/ChordActionRow";
 import { SectionSoundSheet } from "@/components/sound/SectionSoundSheet";
 import { computeEffectiveOffsets } from "@/lib/music/keyChange";
 import { chordSlotWidth } from "@/lib/music/chordLayout";
@@ -259,6 +258,12 @@ function LineRow({
   const lineBlock = useSongStore((s) => s.progression.find((p) => p.lineId === line.id && (p.sectionId ?? p.id) === sectionId));
   const lineBlockIndex = useSongStore((s) => s.progression.filter((p) => (p.sectionId ?? p.id) === sectionId).findIndex((p) => p.lineId === line.id));
   const [spiceOpen, setSpiceOpen] = useState(false);
+  const spiceRequest = useUIStore((st) => st.spiceLineId);
+  useEffect(() => {
+    if (spiceRequest !== line.id) return;
+    useUIStore.getState().setSpiceLineId(null);
+    setSpiceOpen(true);
+  }, [spiceRequest, line.id]);
   const lineSel = useUIStore((s) => s.lineSel);
   const movingLines = useUIStore((s) => s.movingLines);
   const selecting = lineSel?.sectionId === sectionId;
@@ -549,65 +554,6 @@ function LineRow({
 
       </div>
       )}
-
-      {/* Actions for the tapped chord, in a row under the chord row. Desktop also
-          gets inline nudge arrows; Move opens the full chord toolbar everywhere. */}
-      {(() => {
-        if (!chordsVisible) return null;
-        if (!activeChordId) return null;
-        const activeAnchor = lineChords.find((c) => c.id === activeChordId);
-        if (!activeAnchor) return null;
-        const currentSlot = activeAnchor.slotIndex ?? 0;
-        return (
-          <ChordActionRow
-            chipSelector={`[data-chip-anchor="${activeAnchor.id}"]`}
-            onEdit={() => {
-              onSetActiveChordId(null);
-              onPickerOpen(line.id, currentSlot, activeAnchor.id);
-            }}
-            onMove={() => setChordToolbarOpen(true)}
-            onSelect={() => {
-              setMultiSelectMode(true);
-              if (!multiSelectedIds?.has(activeAnchor.id)) onMultiSelectTap?.(activeAnchor.id);
-              setChordToolbarOpen(true);
-            }}
-            onDelete={() => {
-              removeChordAnchorsBatch(sectionId, line.id, [activeAnchor.id]);
-              onSetActiveChordId(null);
-            }}
-            onSpice={lineBlock ? () => setSpiceOpen(true) : undefined}
-          >
-            {!isMobile && (
-              <>
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  className="h-8 w-8"
-                  disabled={currentSlot <= 0}
-                  onClick={() => moveChordToSlot(sectionId, line.id, activeChordId, currentSlot - 1)}
-                  aria-label="Move chord left"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </Button>
-                <span className="px-1 text-sm font-semibold font-mono">{activeAnchor.chord.display}</span>
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  className="h-8 w-8"
-                  disabled={currentSlot >= CHORD_ROW_SLOTS - 1}
-                  onClick={() => moveChordToSlot(sectionId, line.id, activeChordId, currentSlot + 1)}
-                  aria-label="Move chord right"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-                <span aria-hidden className="mx-0.5 h-6 w-px bg-border" />
-              </>
-            )}
-          </ChordActionRow>
-        );
-      })()}
 
       {/* LYRIC INPUT — hidden for instrumental sections (chord rows only). */}
       {section.type !== "instrumental" && (<>
@@ -2882,7 +2828,15 @@ export function LyricsTab({ onSwitchTab, showOnboarding = true }: LyricsTabProps
           <FloatingChordToolbar
             mode="lyrics"
             hideTrigger
-            autoExpandOnContext={false}
+            onEditChord={() => {
+              if (!activeCtx) return;
+              const slot = activeCtx.anchor.slotIndex ?? 0;
+              setActiveChordId(null);
+              openPicker(activeCtx.sectionId, activeCtx.lineId, slot, activeCtx.anchor.id);
+            }}
+            onSpice={() => {
+              if (activeCtx) useUIStore.getState().setSpiceLineId(activeCtx.lineId);
+            }}
             activeChord={
               activeCtx
                 ? {

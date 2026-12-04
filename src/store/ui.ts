@@ -73,6 +73,9 @@ interface UIState {
   /** True while the user is choosing where the selected lines should land. */
   movingLines: boolean;
   setMovingLines: (v: boolean) => void;
+  /** Line whose Spice sheet should open (set by the chord toolbar). */
+  spiceLineId: string | null;
+  setSpiceLineId: (id: string | null) => void;
   /** A clip to select when Record view opens, set by tapping an audio chip. */
   pendingClip: { trackId: string; blobId: string } | null;
   setPendingClip: (c: { trackId: string; blobId: string } | null) => void;
@@ -115,6 +118,8 @@ export const useUIStore = create<UIState>()(persist((set) => ({
   setLineSel: (lineSel) => set({ lineSel }),
   movingLines: false,
   setMovingLines: (movingLines) => set({ movingLines }),
+  spiceLineId: null,
+  setSpiceLineId: (spiceLineId) => set({ spiceLineId }),
   pendingClip: null,
   setPendingClip: (pendingClip) => set({ pendingClip }),
   lineClip: null,
