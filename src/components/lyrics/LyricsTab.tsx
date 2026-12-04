@@ -21,6 +21,7 @@ import {
   type PatternBlock,
 } from "@/store/song";
 import { usePlaybackStore } from "@/store/playback";
+import { nearestWordStart, resolveTextPositions, stepWordStart, wordStarts } from "@/lib/lyric-anchor";
 import { ChordChip } from "@/components/chord/ChordChip";
 import { ChordPickerSheet } from "@/components/chord/ChordPickerSheet";
 import { JamCanvas } from "@/components/chord/JamCanvas";
@@ -119,6 +120,8 @@ const SECTION_TYPES: SectionType[] = ["verse", "chorus", "bridge", "intro", "out
  * pushed past every existing chord even when its slotIndex was the
  * actual drop target. (Reproduces issue 4 in the bug report.)
  */
+let measureCtx: CanvasRenderingContext2D | null = null;
+
 function chordsBySlot(chords: ChordAnchor[]): (ChordAnchor | undefined)[] {
   const out: (ChordAnchor | undefined)[] = new Array(CHORD_ROW_SLOTS).fill(undefined);
   const overflow: ChordAnchor[] = [];
@@ -161,7 +164,7 @@ interface LineRowProps {
   chordsVisible: boolean;
   onAddLineAfter: () => string | void;
   onMergeUp: (kind: "lyric" | "chord") => void;
-  onPickerOpen: (lineId: string, slotIndex: number, anchorId?: string) => void;
+  onPickerOpen: (lineId: string, slotIndex: number, anchorId?: string, textPos?: number) => void;
   onChordFocus: (lineId: string) => void;
   /** This line's chord row was tapped; it stays highlighted until a tap lands elsewhere. */
   chordFocused?: boolean;
@@ -377,7 +380,52 @@ function LineRow({
 
   // Task 5: borders become visible when a chord in this line is selected.
   const hasActiveChordInLine = lineChords.some((c) => c.id === activeChordId);
-  const slots = chordsBySlot(lineChords);
+  const setChordTextPos = useSongStore((st) => st.setChordTextPos);
+  const chordRowRef = useRef<HTMLDivElement>(null);
+  const dragStartRef = useRef<{ id: string; x0: number; moved: boolean } | null>(null);
+  const justMovedRef = useRef(0);
+  const [drag, setDrag] = useState<{ id: string; x: number } | null>(null);
+  const [chordXs, setChordXs] = useState<number[]>([]);
+  const lineChordKey = lineChords.map((c) => c.id).join(",");
+  const textPositions = resolveTextPositions(line.text, lineChords.map((c) => c.id), section.chordTextPos);
+
+  // x (in the chord row) of a character position, measured with the lyric field's own font.
+  const xOfPos = useCallback((pos: number) => {
+    const ta = lyricInputRef.current;
+    const row = chordRowRef.current;
+    if (!row) return 0;
+    if (!ta) return 8 + 22;
+    const cs = getComputedStyle(ta);
+    const g = (measureCtx ??= document.createElement("canvas").getContext("2d"));
+    if (g) { g.font = cs.font; g.letterSpacing = cs.letterSpacing; }
+    const base = ta.getBoundingClientRect().left - row.getBoundingClientRect().left + (parseFloat(cs.paddingLeft) || 0);
+    return base + (g ? g.measureText(line.text.slice(0, pos)).width : pos * 8);
+  }, [line.text]);
+
+  const textPosAtX = (clientX: number) => {
+    const row = chordRowRef.current;
+    const starts = wordStarts(line.text);
+    if (!row || !starts.length) return 0;
+    const x = clientX - row.getBoundingClientRect().left;
+    return starts.reduce((best, st) => (Math.abs(xOfPos(st) - x) < Math.abs(xOfPos(best) - x) ? st : best), starts[0]);
+  };
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const raw = textPositions.map((p) => xOfPos(p));
+      const out: number[] = [];
+      raw.forEach((x, i) => out.push(Math.max(x, i ? out[i - 1] + 46 : x)));
+      setChordXs((prev) => (prev.length === out.length && prev.every((v, i) => Math.abs(v - out[i]) < 0.5) ? prev : out));
+    };
+    measure();
+    void document.fonts?.ready.then(measure);
+    const row = chordRowRef.current;
+    if (!row || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(row);
+    return () => ro.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [line.text, lineChordKey, textPositions.join(","), xOfPos]);
 
   return (
     <div
@@ -417,7 +465,7 @@ function LineRow({
             if (pasteMode) { onPasteAtSlot?.(0); return; }
             setFocusedPattern(null);
             onChordFocus(line.id);
-            onPickerOpen(line.id, 0);
+            onPickerOpen(line.id, lineChords.length * 2, undefined, textPosAtX(e.clientX));
           }}
           className={cn(
             "group relative flex items-center flex-1 min-w-0 rounded-sm bg-[var(--paper-card)] outline-none border border-solid transition-colors",
@@ -425,7 +473,8 @@ function LineRow({
             chordFocused && "border-primary/60",
             pasteMode && "animate-paste-glow cursor-copy",
           )}
-          style={{ minHeight: 22, paddingTop: 2, paddingBottom: 2, overflowX: "visible", paddingLeft: 8 }}
+          ref={chordRowRef}
+          style={{ minHeight: 44, paddingTop: 2, paddingBottom: 2, overflowX: "visible", paddingLeft: 8 }}
         >
           {lineChords.length === 0 && (
             <span className="absolute inset-0 flex items-center w-full italic bg-transparent border-0 outline-none resize-none overflow-hidden font-display type-label leading-[1.875rem] text-muted-foreground/60 px-1 ml-1 break-words pointer-events-none select-none" style={{ opacity: 0.4 }}>
@@ -433,121 +482,98 @@ function LineRow({
             </span>
           )}
 
-          {/* Slot dividers are now rendered per-slot (border-l on each slot
-              past the first) so they stay aligned even when occupied slots
-              grow to fit long chord names (28–48px). */}
-
-          {slots.map((anchor, slotIdx) => {
-            const occupied = !!anchor;
-            const playing = !!anchor && playingAnchorId === anchor.id;
-            const leftOccupied = slotIdx > 0 && !!slots[slotIdx - 1];
-            const rightOccupied = slotIdx < CHORD_ROW_SLOTS - 1 && !!slots[slotIdx + 1];
-            const isInvalidDrop = !occupied && (leftOccupied || rightOccupied);
-
+          {lineChords.map((anchor, i) => {
+            const x = chordXs[i] ?? 0;
+            const slotIdx = anchor.slotIndex ?? 0;
+            const dragging = drag?.id === anchor.id;
+            const playing = playingAnchorId === anchor.id;
             return (
-              <Droppable
-                key={`slot-${slotIdx}`}
-                droppableId={`slot:${sectionId}:${line.id}:${slotIdx}`}
-                direction="horizontal"
-                type="chord"
-                isDropDisabled={false}
+              <div
+                key={anchor.id}
+                data-chip-anchor={anchor.id}
+                className="absolute top-0 flex h-11 w-11 items-center justify-center touch-none"
+                style={{ left: dragging ? drag.x - 22 : Math.max(0, x - 14), zIndex: dragging ? 5 : 1 }}
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  onSetActiveChordId(null);
+                  onPickerOpen(line.id, slotIdx, anchor.id);
+                }}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onSetActiveChordId(null);
+                  onPickerOpen(line.id, slotIdx, anchor.id);
+                }}
+                onPointerDown={(e) => {
+                  lastClickModifiersRef.current = { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey };
+                  if (pasteMode || e.button > 0) return;
+                  dragStartRef.current = { id: anchor.id, x0: e.clientX, moved: false };
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                }}
+                onPointerMove={(e) => {
+                  const st = dragStartRef.current;
+                  if (!st || st.id !== anchor.id) return;
+                  if (!st.moved && Math.abs(e.clientX - st.x0) < 6) return;
+                  st.moved = true;
+                  const rowLeft = chordRowRef.current?.getBoundingClientRect().left ?? 0;
+                  setDrag({ id: anchor.id, x: e.clientX - rowLeft });
+                }}
+                onPointerUp={(e) => {
+                  const st = dragStartRef.current;
+                  dragStartRef.current = null;
+                  if (!st || !st.moved) return;
+                  justMovedRef.current = Date.now();
+                  setDrag(null);
+                  e.currentTarget.releasePointerCapture(e.pointerId);
+                  setChordTextPos(sectionId, line.id, anchor.id, textPosAtX(e.clientX));
+                }}
+                onPointerCancel={() => { dragStartRef.current = null; setDrag(null); }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (Date.now() - justMovedRef.current < 300) return;
+                  if (!(e.target as HTMLElement).closest("button")) e.currentTarget.querySelector("button")?.click();
+                }}
               >
-                {(dropProvided, dropSnapshot) => (
-                  <div
-                    ref={dropProvided.innerRef}
-                    {...dropProvided.droppableProps}
-                    data-slot-index={slotIdx}
-                    className={cn(
-                      "relative shrink-0 h-9 flex items-center justify-start border border-solid transition-colors",
-                      hasActiveChordInLine ? "border-muted-foreground/20" : "border-transparent",
-                      occupied ? "w-10" : "w-7",
-                      slotIdx > 0 && (hasActiveChordInLine ? "border-l-muted-foreground/35" : "border-l-transparent"),
-                      targetSlot === slotIdx && "rounded-sm bg-primary/25 ring-2 ring-[var(--primary-strong)]",
-                      dropSnapshot.isDraggingOver && !isInvalidDrop && "bg-accent/50 ring-1 ring-primary/50 rounded-sm",
-                      dropSnapshot.isDraggingOver && isInvalidDrop && "bg-destructive/10 ring-1 ring-destructive/50 rounded-sm",
-                    )}
-                    onClick={(e) => {
-                      if (pasteMode) {
-                        e.stopPropagation();
-                        onPasteAtSlot?.(slotIdx);
-                        return;
-                      }
-                      if (occupied) return;
-                      e.stopPropagation();
-                      onChordFocus(line.id);
-                      onPickerOpen(line.id, slotIdx);
-                    }}
-                  >
-                    {occupied && (
-                      <div
-                        className="relative -my-1 -mx-0.5 h-11 w-11 flex items-center justify-center"
-                        data-chip-anchor={anchor!.id}
-                        onDoubleClick={(e) => {
-                          e.stopPropagation();
-                          onSetActiveChordId(null);
-                          onPickerOpen(line.id, slotIdx, anchor!.id);
-                        }}
-                        onContextMenu={(e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          onSetActiveChordId(null);
-                          onPickerOpen(line.id, slotIdx, anchor!.id);
-                        }}
-                        onPointerDown={(e) => {
-                          lastClickModifiersRef.current = { ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey };
-                        }}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          // The wrapper is the 44px touch target; a tap beside the chip counts as a tap on it.
-                          if (!(e.target as HTMLElement).closest("button")) e.currentTarget.querySelector("button")?.click();
-                        }}
-                      >
-                        <ChordChip
-                          chord={anchor!.chord}
-                          variant="ink"
-                          size="sm"
-                          audition={true}
-                          octave={anchor!.chord.octave ?? 4}
-                          keyChangeOffset={effectiveOffset}
-                          selected={activeChordId === anchor!.id || !!multiSelectedIds?.has(anchor!.id)}
-                          onClick={() => {
-                            if (pasteMode) {
-                              onPasteAtSlot?.(slotIdx);
-                              return;
-                            }
-                            const { ctrl, shift } = lastClickModifiersRef.current;
-                            if (ctrl || multiSelectModeRef.current) {
-                              onMultiSelectTapRef.current?.(anchor!.id);
-                              return;
-                            }
-                            if (shift) {
-                              onShiftSelectTapRef.current?.(anchor!.id);
-                              return;
-                            }
-                            if (sheetOpen) {
-                              onPickerOpen(line.id, slotIdx, anchor!.id);
-                              return;
-                            }
-                            const nextActive = activeChordId === anchor!.id ? null : anchor!.id;
-                            onSetActiveChordId(nextActive);
-                          }}
-                          onLongPress={() => {
-                            onSetActiveChordId(null);
-                            onPickerOpen(line.id, slotIdx, anchor!.id);
-                          }}
-                        />
-                        {playing && (
-                          <span
-                            aria-hidden
-                            className="absolute inset-0 rounded-md ring-2 ring-[var(--chord-chip)] animate-pulse pointer-events-none"
-                          />
-                        )}
-                      </div>
-                    )}
-                    {dropProvided.placeholder}
-                  </div>
+                <ChordChip
+                  chord={anchor.chord}
+                  variant="ink"
+                  size="sm"
+                  audition={true}
+                  octave={anchor.chord.octave ?? 4}
+                  keyChangeOffset={effectiveOffset}
+                  selected={activeChordId === anchor.id || !!multiSelectedIds?.has(anchor.id)}
+                  onClick={() => {
+                    if (pasteMode) {
+                      onPasteAtSlot?.(slotIdx);
+                      return;
+                    }
+                    const { ctrl, shift } = lastClickModifiersRef.current;
+                    if (ctrl || multiSelectModeRef.current) {
+                      onMultiSelectTapRef.current?.(anchor.id);
+                      return;
+                    }
+                    if (shift) {
+                      onShiftSelectTapRef.current?.(anchor.id);
+                      return;
+                    }
+                    if (sheetOpen) {
+                      onPickerOpen(line.id, slotIdx, anchor.id);
+                      return;
+                    }
+                    onSetActiveChordId(activeChordId === anchor.id ? null : anchor.id);
+                  }}
+                  onLongPress={() => {
+                    onSetActiveChordId(null);
+                    onPickerOpen(line.id, slotIdx, anchor.id);
+                  }}
+                />
+                {playing && (
+                  <span
+                    aria-hidden
+                    className="absolute inset-0 rounded-md ring-2 ring-[var(--chord-chip)] animate-pulse pointer-events-none"
+                  />
                 )}
-              </Droppable>
+              </div>
             );
           })}
           </div>
@@ -874,7 +900,7 @@ interface SectionCardProps {
   total: number;
   displayName: string;
   activeLineId?: string;
-  onPickerOpen: (sectionId: string, lineId: string, slotIndex: number, anchorId?: string) => void;
+  onPickerOpen: (sectionId: string, lineId: string, slotIndex: number, anchorId?: string, textPos?: number) => void;
   onPickerClose: () => void;
   /** Open the chord editor for an unplaced (progression-only) chord (Door B). */
   onEditProgChord: (sectionId: string, patternId: string, chordId: string) => void;
@@ -1361,7 +1387,7 @@ function SectionCard({
                 chordsVisible={chordsVisible}
                 onAddLineAfter={() => addLine(section.id, line.id)}
                 onMergeUp={(kind) => handleMergeUp(line.id, kind)}
-                onPickerOpen={(lineId, slot, anchorId) => onPickerOpen(section.id, lineId, slot, anchorId)}
+                onPickerOpen={(lineId, slot, anchorId, textPos) => onPickerOpen(section.id, lineId, slot, anchorId, textPos)}
                 onChordFocus={onChordRowFocus}
                 chordFocused={focusedChordLineId === line.id}
                 activeChordId={activeChordId}
@@ -1563,6 +1589,8 @@ export function LyricsTab({ onSwitchTab, showOnboarding = true }: LyricsTabProps
     /** Target slot in the chord row (0..19). */
     slotIndex: number;
     anchorId?: string;
+    /** Where in the line's text the next chord lands (character offset). */
+    textPos?: number;
     /** Set when editing an unplaced progression-only chord (Door B): edits
      *  route to updatePatternChord and never touch lyrics placement. */
     prog?: { patternId: string; chordId: string };
@@ -1875,9 +1903,9 @@ export function LyricsTab({ onSwitchTab, showOnboarding = true }: LyricsTabProps
   // Suppress the picker-open click that fires after dropping a chord.
   const justDraggedAtRef = useRef<number>(0);
 
-  const openPicker = (sectionId: string, lineId: string, slotIndex: number, anchorId?: string) => {
+  const openPicker = (sectionId: string, lineId: string, slotIndex: number, anchorId?: string, textPos?: number) => {
     if (Date.now() - justDraggedAtRef.current < 350) return;
-    setPicker({ sectionId, lineId, slotIndex, anchorId });
+    setPicker({ sectionId, lineId, slotIndex, anchorId, textPos });
   };
 
   // Edit an unplaced progression-only chord. Reuses the chord picker but
@@ -2295,12 +2323,18 @@ export function LyricsTab({ onSwitchTab, showOnboarding = true }: LyricsTabProps
       return;
     }
     const placed = placeChordInSlot(picker.sectionId, picker.lineId, picker.slotIndex, chord);
+    let nextPos = picker.textPos;
+    if (placed && picker.textPos != null) {
+      useSongStore.getState().setChordTextPos(picker.sectionId, picker.lineId, placed.id, picker.textPos);
+      nextPos = stepWordStart(line.text, picker.textPos, 1) ?? picker.textPos;
+    }
     setPickerQuery("");
     setPicker((prev) =>
       prev
         ? {
             ...prev,
             anchorId: undefined,
+            textPos: nextPos,
             slotIndex: Math.min(CHORD_ROW_SLOTS - 1, (placed?.slotIndex ?? prev.slotIndex) + chordSlotWidth(chord.display) + 1),
           }
         : prev,
@@ -2326,14 +2360,20 @@ export function LyricsTab({ onSwitchTab, showOnboarding = true }: LyricsTabProps
       return;
     }
     let nextSlot = picker.slotIndex;
+    let nextPos = picker.textPos;
+    const lineText = sections.find((x) => x.id === picker.sectionId)?.lines.find((l) => l.id === picker.lineId)?.text ?? "";
     withHistoryGroup(() => {
       for (const chord of chords) {
         const result = placeChordInSlot(picker.sectionId, picker.lineId, nextSlot, chord);
         nextSlot = Math.min(CHORD_ROW_SLOTS - 1, (result?.slotIndex ?? nextSlot) + chordSlotWidth(chord.display) + 1);
+        if (result && nextPos != null) {
+          useSongStore.getState().setChordTextPos(picker.sectionId, picker.lineId, result.id, nextPos);
+          nextPos = stepWordStart(lineText, nextPos, 1) ?? nextPos;
+        }
       }
     });
     setPickerQuery("");
-    setPicker((prev) => (prev ? { ...prev, anchorId: undefined, slotIndex: nextSlot } : prev));
+    setPicker((prev) => (prev ? { ...prev, anchorId: undefined, slotIndex: nextSlot, textPos: nextPos } : prev));
   };
 
   // Detected-chord chips (from the recordings strip) are the only draggables
@@ -2681,6 +2721,7 @@ export function LyricsTab({ onSwitchTab, showOnboarding = true }: LyricsTabProps
           sectionId={picker.sectionId}
           lineId={picker.lineId}
           initialSlot={picker.slotIndex}
+          initialTextPos={picker.textPos}
           initialAnchorId={picker.anchorId}
           onClose={() => setPicker(null)}
           headerRef={focusedEditorHeaderRef}
@@ -2775,6 +2816,21 @@ export function LyricsTab({ onSwitchTab, showOnboarding = true }: LyricsTabProps
             ? [{ id: activeCtx.anchor.id, sectionId: activeCtx.sectionId, lineId: activeCtx.lineId }]
             : [];
         const slotsOf = targets.map((t) => lookupAnchor(t.id)?.anchor.slotIndex ?? 0);
+        // Chords move word by word along their line's text; a line with no words falls back to slots.
+        const textStep = (t: { id: string; sectionId: string; lineId: string }, dir: -1 | 1) => {
+          const sec = sections.find((x) => x.id === t.sectionId);
+          const line = sec?.lines.find((l) => l.id === t.lineId);
+          if (!sec || !line || !wordStarts(line.text).length) return { words: false as const };
+          const ids = getLineChordsViaSSOT(sec, line.id).map((a) => a.id);
+          const pos = resolveTextPositions(line.text, ids, sec.chordTextPos)[ids.indexOf(t.id)] ?? 0;
+          return { words: true as const, to: stepWordStart(line.text, pos, dir) };
+        };
+        const canStep = (t: { id: string; sectionId: string; lineId: string }, dir: -1 | 1) => {
+          const r = textStep(t, dir);
+          if (r.words) return r.to != null;
+          const slot = lookupAnchor(t.id)?.anchor.slotIndex ?? 0;
+          return dir === -1 ? slot > 0 : slot < CHORD_ROW_SLOTS - 1;
+        };
 
         // A single chord at the row edge wraps onto the adjacent line (crossing
         // sections when needed): left from slot 0 lands at the end of the line
@@ -2795,11 +2851,9 @@ export function LyricsTab({ onSwitchTab, showOnboarding = true }: LyricsTabProps
         const canWrap = (dir: -1 | 1) =>
           !!singleTarget && !!adjacentLine(singleTarget.sectionId, singleTarget.lineId, dir);
         const canShiftLeft =
-          targets.length > 0 && (slotsOf.every((s) => s > 0) || (slotsOf[0] === 0 && canWrap(-1)));
+          targets.length > 0 && (targets.every((t) => canStep(t, -1)) || (!!singleTarget && !canStep(singleTarget, -1) && canWrap(-1)));
         const canShiftRight =
-          targets.length > 0 &&
-          (slotsOf.every((s) => s < CHORD_ROW_SLOTS - 1) ||
-            (slotsOf[0] === CHORD_ROW_SLOTS - 1 && canWrap(1)));
+          targets.length > 0 && (targets.every((t) => canStep(t, 1)) || (!!singleTarget && !canStep(singleTarget, 1) && canWrap(1)));
 
         // Vertical move is row-scoped: enabled only when the whole selection
         // sits on one line of one section.
@@ -2886,7 +2940,12 @@ export function LyricsTab({ onSwitchTab, showOnboarding = true }: LyricsTabProps
                 const found = lookupAnchor(singleTarget.id);
                 if (!found) return;
                 const slot = found.anchor.slotIndex ?? 0;
-                const atEdge = dir === -1 ? slot === 0 : slot === CHORD_ROW_SLOTS - 1;
+                const step = textStep(singleTarget, dir);
+                if (step.words && step.to != null) {
+                  useSongStore.getState().setChordTextPos(singleTarget.sectionId, singleTarget.lineId, singleTarget.id, step.to);
+                  return;
+                }
+                const atEdge = step.words ? true : dir === -1 ? slot === 0 : slot === CHORD_ROW_SLOTS - 1;
                 if (atEdge) {
                   const adj = adjacentLine(singleTarget.sectionId, singleTarget.lineId, dir);
                   if (!adj) return;
@@ -2906,9 +2965,15 @@ export function LyricsTab({ onSwitchTab, showOnboarding = true }: LyricsTabProps
                 return;
               }
               withHistoryGroup(() => {
-                for (const t of targets) {
+                const ordered = dir === 1 ? [...targets].reverse() : targets;
+                for (const t of ordered) {
                   const found = lookupAnchor(t.id);
                   if (!found) continue;
+                  const step = textStep(t, dir);
+                  if (step.words) {
+                    if (step.to != null) useSongStore.getState().setChordTextPos(t.sectionId, t.lineId, t.id, step.to);
+                    continue;
+                  }
                   const slot = found.anchor.slotIndex ?? 0;
                   const next = Math.max(0, Math.min(CHORD_ROW_SLOTS - 1, slot + dir));
                   if (next !== slot) moveChordToSlot(t.sectionId, t.lineId, t.id, next);

@@ -379,7 +379,7 @@ export function FloatingChordToolbar({
           className={cn(
             "pointer-events-auto origin-bottom rounded-2xl border bg-popover shadow-lg px-3 py-2",
             "flex flex-row items-center gap-1 max-w-[calc(100vw-2rem-var(--side-panel-w,0px))] overflow-x-auto",
-            expanded || pasteMode ? "scale-100 opacity-100" : "scale-0 opacity-0 pointer-events-none",
+            effectiveExpanded ? "scale-100 opacity-100" : "scale-0 opacity-0 pointer-events-none",
           )}
         >
           {pasteMode ? pasteHint : (
@@ -499,7 +499,7 @@ export function FloatingChordToolbar({
           "absolute bottom-0 right-0 origin-bottom-right pointer-events-auto",
           "rounded-2xl border bg-[var(--paper-card)] dark:bg-[var(--cocoa-soft)] dark:text-[var(--cocoa-foreground)] shadow-lg overflow-hidden",
           "w-[22rem] max-w-[calc(100vw-2rem)]",
-          expanded || pasteMode ? "scale-100 opacity-100" : "scale-0 opacity-0 pointer-events-none",
+          effectiveExpanded ? "scale-100 opacity-100" : "scale-0 opacity-0 pointer-events-none",
         )}
       >
         {pasteMode ? pasteHint : (
