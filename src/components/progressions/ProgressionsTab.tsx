@@ -69,8 +69,10 @@ import { SectionDragHandle } from "@/components/section/SectionDragHandle";
 import { SectionAudioStrip } from "@/components/section/SectionAudioStrip";
 import { sectionTintStyle, SectionColorPicker, SECTION_COLOR_KEYS } from "@/components/section/SectionColorPicker";
 import { KeyChangeSticker } from "@/components/section/KeyChangeSticker";
-import { ChordActionRow } from "@/components/chord/ChordActionRow";
 import { SectionSoundSheet } from "@/components/sound/SectionSoundSheet";
+import { SoundPanel } from "@/components/sound/SoundPanel";
+import { useSoundStore, SOUND_PRESETS, type SoundPreset } from "@/store/sound";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
 
 import { useIsMobile, useIsDesktop } from "@/hooks/use-mobile";
@@ -249,8 +251,6 @@ function PatternBlock({
   const isMobile = useIsMobile();
   const multiSelectMode = useUIStore((s) => s.multiSelectMode);
   const setWhyChord = useUIStore((s) => s.setWhyChord);
-  const setChordToolbarOpen = useUIStore((s) => s.setChordToolbarOpen);
-  const setMultiSelectMode = useUIStore((s) => s.setMultiSelectMode);
   const sheetOpen = useUIStore((s) => s.focusedEditorOpen);
   const sheetTarget = useUIStore((s) => s.focusedEditorTarget);
   const multiSelectModeRef = useRef(multiSelectMode);
@@ -265,12 +265,6 @@ function PatternBlock({
     window.addEventListener("keyup", up);
     return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
   }, []);
-
-  // Chords selected in THIS block (derived from the cross-block multiSelected map).
-  const blockSelectedIds = useMemo(
-    () => new Set([...multiSelected.entries()].filter(([, pid]) => pid === pattern.id).map(([cid]) => cid)),
-    [multiSelected, pattern.id],
-  );
 
   // Stable refs so the keyboard handler always reads the freshest values.
   const activeChordIdRef = useRef<string | null>(null);
@@ -839,32 +833,6 @@ function PatternBlock({
           })()}
       </div>
 
-      {(() => {
-        const active = sortedChords.find((c) => c.id === activeChordId);
-        if (!active) return null;
-        return (
-          <ChordActionRow
-            chipSelector={`[data-pattern-chord="${active.id}"]`}
-            onEdit={() => onEditChordOpen(pattern.id, active.id)}
-            onMove={() => setChordToolbarOpen(true)}
-            onSelect={() => {
-              setMultiSelectMode(true);
-              if (!blockSelectedIds.has(active.id)) onToggleMultiSelected(active.id, pattern.id);
-              setChordToolbarOpen(true);
-            }}
-            onDelete={() => {
-              if (blockSelectedIds.size > 1 && blockSelectedIds.has(active.id)) {
-                removePatternChordsBatch(pattern.id, Array.from(blockSelectedIds));
-              } else {
-                removePatternChordsBatch(pattern.id, [active.id]);
-              }
-              onClearMultiSelected();
-              onSetActiveChordId(null);
-            }}
-          />
-        );
-      })()}
-
       <SpiceSheet
         open={spiceOpen}
         onOpenChange={setSpiceOpen}
@@ -1425,6 +1393,9 @@ function ProgressionsDndRegistrar() {
 }
 
 export function ProgressionsTab({ onSwitchTab: _onSwitchTab, showOnboarding = true }: ProgressionsTabProps) {
+  const soundPreset = useSoundStore((s) => s.preset);
+  const setSoundPreset = useSoundStore((s) => s.setPreset);
+  const [songSoundOpen, setSongSoundOpen] = useState(false);
   const {
     progression,
     sections,
@@ -2004,7 +1975,7 @@ export function ProgressionsTab({ onSwitchTab: _onSwitchTab, showOnboarding = tr
   }, [targetBlockId]);
 
   const handleChordClick = (_patternId: string, chordId: string) => {
-    // Tapping a chord only selects it — the pencil overlay opens the editor.
+    // Tapping a chord selects it and opens the chord toolbar; its Edit opens the editor.
     if (activeChordId === chordId) {
       setActiveChordId(null);
       return;
@@ -2124,10 +2095,25 @@ export function ProgressionsTab({ onSwitchTab: _onSwitchTab, showOnboarding = tr
       ref={progressionsRootRef}
       onClick={(e) => { if (e.target === e.currentTarget) setActiveChordId(null); }}
     >
-      <div className="flex items-center justify-end gap-2">
+      <div className="flex items-center gap-2">
+        <Select value={soundPreset} onValueChange={(v) => setSoundPreset(v as SoundPreset)}>
+          <SelectTrigger className="h-9 w-auto min-w-0 max-w-[11rem]" aria-label="Instrument">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {SOUND_PRESETS.map((p) => (
+              <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button size="sm" variant="outline" onClick={() => setSongSoundOpen(true)}>
+          <SlidersHorizontal className="h-4 w-4" />Sound
+        </Button>
+        <SoundPanel open={songSoundOpen} onOpenChange={setSongSoundOpen} />
         <Button
           size="sm"
           variant="outline"
+          className="ml-auto"
           onClick={() => setAllSectionsCollapsed(!allCollapsed)}
           aria-label={allCollapsed ? "Expand all sections" : "Collapse all sections"}
           title={allCollapsed ? "Expand all sections" : "Collapse all sections"}
@@ -2469,7 +2455,9 @@ export function ProgressionsTab({ onSwitchTab: _onSwitchTab, showOnboarding = tr
       <FloatingChordToolbar
         mode="progression"
         hideTrigger
-        autoExpandOnContext={false}
+        onEditChord={() => {
+          if (activeChordId && toolbarContext.activePatternId) openChordEditor(toolbarContext.activePatternId, activeChordId);
+        }}
         activeChord={toolbarContext.activeChordData}
         selectedCount={multiSelected.size}
         selectedOctaves={toolbarContext.selectedOctaves}
