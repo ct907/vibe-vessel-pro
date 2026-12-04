@@ -7,6 +7,8 @@
 import { createStore, del, get, set, setMany, values } from "idb-keyval";
 import { nanoid } from "nanoid";
 import { songHasContent, useSongStore, type SerializedSong } from "@/store/song";
+import type { SongFile } from "@/lib/song-format";
+import { backupPreV4, isPreV4 } from "@/lib/song-backup";
 import { useTakesStore, type Take } from "@/store/takes";
 import { useRecordingsStore, type RecTrack } from "@/store/recordings";
 import { notifyStorageQuota } from "@/lib/storage-quota";
@@ -19,19 +21,19 @@ export interface RecentProject {
   id: string;
   name: string;
   savedAt: number;
-  snapshot: SerializedSong;
+  snapshot: SongFile;
   takes: Take[];
   tracks: RecTrack[];
 }
 
-function lyricLines(snapshot: SerializedSong): string[] {
+function lyricLines(snapshot: SongFile): string[] {
   return (snapshot.sections ?? [])
-    .flatMap((sec) => sec.lines.filter((l) => !l._isChordOverflow).map((l) => l.text.trim()))
+    .flatMap((sec) => (sec.lines as { text: string; _isChordOverflow?: boolean }[]).filter((l) => !l._isChordOverflow).map((l) => l.text.trim()))
     .filter(Boolean);
 }
 
 /** Title if the writer gave one, otherwise the first lyric line, so untitled ideas stay distinguishable. */
-export function songDisplayName(snapshot: SerializedSong): string {
+export function songDisplayName(snapshot: SongFile): string {
   const title = snapshot.meta?.title?.trim();
   if (title) return title;
   const first = lyricLines(snapshot)[0];
@@ -127,7 +129,7 @@ const sortKeys = (_key: string, v: unknown) =>
     ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)))
     : v;
 const contentKey = (e: RecentProject) =>
-  JSON.stringify([{ ...e.snapshot, layoutMeta: undefined, progression: undefined }, e.takes, e.tracks], sortKeys);
+  JSON.stringify([{ ...e.snapshot, layoutMeta: undefined }, e.takes, e.tracks], sortKeys);
 
 /**
  * Save the live song (with its takes and tracks) to the library. The snapshot is
@@ -150,6 +152,12 @@ export function commitCurrentSongToRecents(): Promise<void> {
     tracks: useRecordingsStore.getState().toJSON().tracks,
   };
   return get<RecentProject>(entry.id, library)
+    .then(async (prev) => {
+      if (prev && isPreV4(prev.snapshot)) {
+        await backupPreV4({ key: prev.id, name: prev.name, savedAt: prev.savedAt, song: prev.snapshot, takes: prev.takes, tracks: prev.tracks });
+      }
+      return prev;
+    })
     .then((prev) => set(entry.id, prev && contentKey(prev) === contentKey(entry) ? { ...entry, savedAt: prev.savedAt } : entry, library))
     .catch(() => notifyStorageQuota());
 }

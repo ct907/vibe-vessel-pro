@@ -24,13 +24,12 @@ function serializedCollisions(saved: unknown): number {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   for (const sec of (saved as any).sections) {
     const per = new Map<string, Set<number>>();
-    for (const sc of sec.chords) {
-      const lp = sc.lyricsPlacement;
-      if (!lp) continue;
-      let set = per.get(lp.lineId);
-      if (!set) { set = new Set(); per.set(lp.lineId, set); }
-      if (set.has(lp.slotIndex)) n++;
-      else set.add(lp.slotIndex);
+    for (const c of sec.chords) {
+      if (c.slot == null) continue;
+      let set = per.get(c.lineId);
+      if (!set) { set = new Set(); per.set(c.lineId, set); }
+      if (set.has(c.slot)) n++;
+      else set.add(c.slot);
     }
   }
   return n;
@@ -54,19 +53,13 @@ describe("overflow row save/reload roundtrip", () => {
     // The serialized file itself must be collision-free…
     expect(serializedCollisions(saved), "collisions written to disk").toBe(0);
 
-    // …and its line.chords mirror must be a faithful bijection of the SSOT
-    // (no ghost anchors, none missing) so the renderers' defensive fallbacks
-    // can never surface a phantom chord.
+    // …every chord is stored once, on a line that exists in the file.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     for (const sec of (saved as any).sections) {
-      const lyricSCs = sec.chords.filter((c: any) => c.lyricsPlacement);
-      const anchorKeys = new Set<string>();
-      for (const line of sec.lines)
-        for (const a of line.chords) anchorKeys.add(`${a.id}|${line.id}|${a.slotIndex}`);
-      const scKeys = new Set<string>(
-        lyricSCs.map((c: any) => `${c.id}|${c.lyricsPlacement.lineId}|${c.lyricsPlacement.slotIndex}`),
-      );
-      expect([...anchorKeys].sort(), `mirror mismatch in ${sec.label}`).toEqual([...scKeys].sort());
+      const lineIds = new Set(sec.lines.map((l: { id: string }) => l.id));
+      const ids = sec.chords.map((c: { id: string }) => c.id);
+      expect(new Set(ids).size, `duplicate chord in ${sec.label}`).toBe(ids.length);
+      for (const c of sec.chords) expect(lineIds.has(c.lineId), `chord on a missing line in ${sec.label}`).toBe(true);
     }
 
     // …and reloading must neither lose nor duplicate any lyric-anchored chord.

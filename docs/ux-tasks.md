@@ -57,13 +57,21 @@ Context: writers may record first and write later, and nobody uses Arrange's cho
 blocks. One song, three layers (lyrics, chords, audio), shown on the same section
 cards. The user picks which layer is maximized; the other two get partial controls.
 
-- 🟡 **E1 Data model rewrite (foundation).** Step 1 done: `migrateToV4` and the derived `sectionTimeline` in
-  `src/lib/music/timeline.ts` with tests (Dream On fixture, v2 and v1 files). Next: wire
-  into load, then switch readers, then delete the mirrors. One record per chord (line, slot,
-  startBeat, lengthBeats). Remove the copies on `line.chords` and the Arrange
-  pattern blocks (116 reads in 15 files, ~80 lines of mirror syncing in
-  `store/song.ts`). Section gets a length in bars. Migrate saved songs, recents,
-  zip backups and Drive projects. Existing chord-conservation tests stay green.
+- ✅ **E1 Data model rewrite (foundation).** Saved files are now v4: each chord is stored
+  once (`{id, chord, lineId, slot, lengthBeats}`), each lyric line carries its Chords-view grid
+  (bar size, locked length, crop), and the lyric-row copies and Arrange blocks are no longer
+  written. Chords on a line play back to back, so their beat positions are derived, not stored.
+  v1–v3 files (autosave, library, zips, Drive, offline versions) still open: v4 is expanded into
+  the old shape and goes through the same validation and repairs. Backup: the first time a
+  pre-v4 song would be overwritten (the autosaved song, or a library song), its old copy is kept
+  in a separate store; Defaults → "Copies from before the file update" lists them with Open and
+  Download. Fixed on the way: v1 files loaded every chord twice. Code: `src/lib/song-format.ts`,
+  `src/lib/song-backup.ts`, tests in `src/test/song-format.test.ts` (Dream On and the tester
+  song round-trip to an identical in-memory song and playback). Decision: in memory the store
+  still keeps the two projections (rebuilt from `section.chords` after every edit); removing
+  them means rewriting ~300 readers for no visible change, so it is not planned. The Chords
+  view's per-line blocks became its bar grid rather than going away (E4). Section start times
+  stay derived from their chords (no stored `startSec`).
 - ✅ **E11 Tempo gate.** New songs start with `tempoSet: false`; the first Record opens
   a tap-tempo dialog (tap pad, time signature, one-tap "Use 92 BPM and record").
   Older saves count as set.
@@ -102,7 +110,7 @@ cards. The user picks which layer is maximized; the other two get partial contro
 - ✅ **O5 resolved — tempo change with audio:** dialog offers stretch (preview, then bake) or fix-the-grid.
 - ✅ **O6 resolved — markers** snap to the nearest beat with input-latency compensation, plus a fine nudge control.
 
-Spec for E1: `docs/data-model-spec.md` (draft).
+Spec for E1: `docs/data-model-spec.md` (draft; see its "Built" note for what shipped).
 
 ### Revised build order
 

@@ -1,11 +1,17 @@
 import { getAudioContext } from "@/lib/audio/context";
 import { outputLatencySec } from "@/lib/audio/latency";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useDefaultsStore, DEFAULTS_FALLBACK } from "@/store/defaults";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ArrowLeft, RotateCcw } from "lucide-react";
+import { toast } from "sonner";
+import { listPreV4Backups, type PreV4Backup } from "@/lib/song-backup";
+import { commitCurrentSongToRecents } from "@/lib/recent-projects";
+import { useSongStore } from "@/store/song";
+import { useTakesStore } from "@/store/takes";
+import { useRecordingsStore } from "@/store/recordings";
 
 function DefaultNumberInput({
   value, min, max, step, onCommit,
@@ -118,10 +124,59 @@ const Defaults = () => {
             onCommit={setRecordLatencyMs}
           />
         </Field>
+
+        <PreV4Backups />
       </main>
     </div>
   );
 };
+
+/** Songs as they were saved before the file format update, so a writer can go back. */
+function PreV4Backups() {
+  const [backups, setBackups] = useState<PreV4Backup[]>([]);
+  const navigate = useNavigate();
+  useEffect(() => { void listPreV4Backups().then(setBackups); }, []);
+  if (!backups.length) return null;
+
+  const open = async (b: PreV4Backup) => {
+    await commitCurrentSongToRecents();
+    useSongStore.getState().loadFromJSON(b.song);
+    if (b.takes) useTakesStore.getState().hydrate(b.takes);
+    if (b.tracks) {
+      useRecordingsStore.getState().clear();
+      useRecordingsStore.getState().hydrate(b.tracks);
+    }
+    toast.success(`Opened the earlier copy of “${b.name}”`);
+    navigate("/app");
+  };
+  const download = (b: PreV4Backup) => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(b.song, null, 2)], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${b.name.replace(/[^\w\- ]+/g, "").trim() || "song"} (before update).json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="rounded-xl border border-border bg-card p-4 flex flex-col gap-2">
+      <span className="text-sm font-medium">Copies from before the file update</span>
+      <p className="text-xs text-muted-foreground">
+        Songs are now saved in a new format. This is each song as it was before. If something looks wrong in a song,
+        open its copy here; it replaces the current version of that song.
+      </p>
+      <ul className="flex flex-col gap-1.5">
+        {backups.map((b) => (
+          <li key={b.key} className="flex items-center gap-2">
+            <span className="flex-1 truncate text-sm">{b.name}</span>
+            <Button size="sm" variant="outline" onClick={() => download(b)}>Download</Button>
+            <Button size="sm" variant="outline" onClick={() => void open(b)}>Open</Button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 interface FieldProps {
   label: string;
