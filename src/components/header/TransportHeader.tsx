@@ -20,6 +20,7 @@ import { useDriveStore, saveProject, loadProjectFromDrive, loadLocalVersionIntoS
 import { listLocalVersions, listCheckpoints, type LocalVersionMeta } from "@/lib/local-versions";
 import type { DriveFile } from "@/lib/drive/drive";
 import { startRecordingsEngine, stopRecordingsEngine, updateEngineBpm } from "@/lib/audio/recordings-engine";
+import { sectionTimeline } from "@/lib/music/timeline";
 import { usePlaybackStore } from "@/store/playback";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -452,6 +453,12 @@ export function TransportHeader({ isPlaying, setIsPlaying, tab, setTab, onTabSel
     } catch { /* ignore */ }
     // An overdub (fromSec) plays from the timeline playhead, not a chord anchor.
     const startFromChordId = fromSec == null ? usePlaybackStore.getState().startFromChordId : null;
+    // Playing from a section starts at the section's place on the clock, so audio
+    // under it plays from that timecode even when the section has no chords.
+    const fromSectionId = fromSec == null && !startFromChordId ? usePlaybackStore.getState().startFromSectionId : null;
+    const sectionStartBeat = fromSectionId
+      ? sectionTimeline(sections, progression, meta).find((s) => s.sectionId === fromSectionId)?.startBeat
+      : undefined;
 
     // Walk the SSOT (section.chords) directly instead of the legacy
     // pattern.chords mirror. Orphaned placements / empty sections are
@@ -488,19 +495,21 @@ export function TransportHeader({ isPlaying, setIsPlaying, tab, setTab, onTabSel
       ? Math.max(audioEndBeats, fromSec / beatSec) + 600 / beatSec
       : progBeats > 0
         ? progBeats * Math.max(1, Math.ceil(audioEndBeats / progBeats - 1e-9))
-        : Math.max(1, Math.ceil(audioEndBeats / meta.beatsPerBar - 1e-9)) * meta.beatsPerBar;
+        : Math.max(1, Math.ceil(Math.max(audioEndBeats, sectionStartBeat != null ? arr?.loopBeats ?? 0 : 0) / meta.beatsPerBar - 1e-9)) * meta.beatsPerBar;
     loopBeatsRef.current = engineLoopBeats;
     const transportLoop = built ? built.loopBeats : engineLoopBeats;
     // The overdub's playhead, or the start-from chord.
     const fromBeat = fromSec != null
       ? (fromSec / beatSec) % transportLoop
-      : anchorIdx >= 0 ? built!.chords[anchorIdx].startBeat : 0;
+      : anchorIdx >= 0 ? built!.chords[anchorIdx].startBeat
+      : sectionStartBeat != null ? sectionStartBeat % transportLoop : 0;
+    const firstIdx = anchorIdx >= 0 ? anchorIdx : built ? built.chords.findIndex((c) => c.startBeat >= fromBeat - 1e-9) : -1;
 
     setIsPlaying(true);
     setPlayingStore(true);
     // Seed the playhead to the first chord immediately so the visual indicator
     // appears even if the first draw callback is delayed.
-    setCurrent(built?.refs[Math.max(0, anchorIdx)] ?? null);
+    setCurrent(built?.refs[sectionStartBeat != null ? firstIdx : Math.max(0, anchorIdx)] ?? null);
     // Chords, click and recordings all start at the SAME AudioContext time.
     // requestedStartAt comes from count-in (pre-calculated beat-1 AC time);
     // fall back to 40 ms from now for a regular press-play.
@@ -540,6 +549,7 @@ export function TransportHeader({ isPlaying, setIsPlaying, tab, setTab, onTabSel
     setPlayingStore(false);
     setCurrent(null);
     usePlaybackStore.getState().setStartFromChord(null, null);
+    usePlaybackStore.getState().setStartFromSection(null);
   };
   togglePlaybackRef.current = () => (isPlaying ? handleStop() : void handlePlay());
 

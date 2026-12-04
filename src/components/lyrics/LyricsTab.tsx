@@ -1082,18 +1082,9 @@ function SectionCard({
   }, [section.chords, sectionBlocks]);
   const playbackCurrent = usePlaybackStore((s) => s.current);
   const isGlobalPlaying = usePlaybackStore((s) => s.isPlaying);
-  const isSectionPlaying = isGlobalPlaying && sectionBlocks.some((b) => b.id === playbackCurrent?.patternId);
-  const firstSectionChord = useMemo(() => {
-    const blockOrder = new Map(sectionBlocks.map((b, i) => [b.id, i]));
-    const withPlacement = section.chords.filter((c) => c.progressionPlacement != null);
-    if (!withPlacement.length) return null;
-    return [...withPlacement].sort((a, b) => {
-      const ao = blockOrder.get(a.progressionPlacement!.patternId) ?? Infinity;
-      const bo = blockOrder.get(b.progressionPlacement!.patternId) ?? Infinity;
-      if (ao !== bo) return ao - bo;
-      return a.progressionPlacement!.startBeat - b.progressionPlacement!.startBeat;
-    })[0];
-  }, [section.chords, sectionBlocks]);
+  const startedHere = usePlaybackStore((s) => s.startFromSectionId === section.id);
+  // A section with no chords has no playhead chord; it counts as playing while it was the start point.
+  const isSectionPlaying = isGlobalPlaying && (sectionBlocks.some((b) => b.id === playbackCurrent?.patternId) || (startedHere && !playbackCurrent));
 
   useEffect(() => {
     setDraftLabel(section.label);
@@ -1247,17 +1238,12 @@ function SectionCard({
           <div className="ml-auto flex items-center gap-2">
             <button
               type="button"
-              disabled={!firstSectionChord && !isSectionPlaying}
               onClick={() => {
                 if (isSectionPlaying) {
                   window.dispatchEvent(new Event("lovable:request-stop"));
                   return;
                 }
-                if (!firstSectionChord?.progressionPlacement) return;
-                usePlaybackStore.getState().setStartFromChord(
-                  firstSectionChord.progressionPlacement.patternId,
-                  firstSectionChord.id,
-                );
+                usePlaybackStore.getState().setStartFromSection(section.id);
                 window.dispatchEvent(new Event("lovable:request-play"));
               }}
               className={cn(

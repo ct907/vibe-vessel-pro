@@ -104,8 +104,10 @@ cards. The user picks which layer is maximized; the other two get partial contro
   dialog first.
 - ✅ **O2 resolved — sections are bookmarks.** Moving or resizing a section never
   moves audio; sections move around the audio by timecode.
-- 💬 **O3 — audio inside a section.** Lyric lines have no time, so in Lyrics view the
-  strip marks the whole section. Chords view can be time-accurate.
+- ✅ **O3 resolved — audio inside a section.** Lyric lines stay without time; the strip still
+  marks the whole section. A section's Play button starts playback at the section's place
+  on the clock, and audio that overlaps it plays from that timecode (mid-clip if the clip
+  began earlier). Works for sections with no chords too; the button shows Stop while it plays.
 - ✅ **O4 resolved — resize:** next section shifts later when this one grows, earlier when it shrinks.
 - ✅ **O5 resolved — tempo change with audio:** dialog offers stretch (preview, then bake) or fix-the-grid.
 - ✅ **O6 resolved — markers** snap to the nearest beat with input-latency compensation, plus a fine nudge control.
@@ -184,3 +186,5 @@ Spec for E1: `docs/data-model-spec.md` (draft; see its "Built" note for what shi
 | 2026-12-04 | E7: instrument preset and Sound panel live at the top of the Chords view; dark mode joins the background settings under Appearance |
 | 2026-12-04 | E9: the stretch grip snaps to beats and keeps the clip's start; the trim handles keep trimming |
 | 2026-12-04 | C1: a line selection can span sections; clicking into a line to type ends it |
+| 2026-12-04 | O3: a section's Play starts at the section's start on the clock; overlapping audio plays from that timecode |
+| 2026-12-04 | E1: saved format v4 (one record per chord, grid per line); in-memory projections stay; pre-v4 copies kept and restorable |
