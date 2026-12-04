@@ -390,7 +390,8 @@ function LineRow({
   const textPositions = resolveTextPositions(line.text, lineChords.map((c) => c.id), section.chordTextPos);
 
   // x (in the chord row) of a character position, measured with the lyric field's own font.
-  const xOfPos = useCallback((pos: number) => {
+  const [wordSpacing, setWordSpacing] = useState(0);
+  const xOfPos = useCallback((pos: number, spacing = wordSpacing) => {
     const ta = lyricInputRef.current;
     const row = chordRowRef.current;
     if (!row) return 0;
@@ -399,8 +400,9 @@ function LineRow({
     const g = (measureCtx ??= document.createElement("canvas").getContext("2d"));
     if (g) { g.font = cs.font; g.letterSpacing = cs.letterSpacing; }
     const base = ta.getBoundingClientRect().left - row.getBoundingClientRect().left + (parseFloat(cs.paddingLeft) || 0);
-    return base + (g ? g.measureText(line.text.slice(0, pos)).width : pos * 8);
-  }, [line.text]);
+    const before = line.text.slice(0, pos);
+    return base + (g ? g.measureText(before).width : pos * 8) + (before.match(/ /g)?.length ?? 0) * spacing;
+  }, [line.text, wordSpacing]);
 
   const textPosAtX = (clientX: number) => {
     const row = chordRowRef.current;
@@ -412,7 +414,16 @@ function LineRow({
 
   useLayoutEffect(() => {
     const measure = () => {
-      const raw = textPositions.map((p) => xOfPos(p));
+      // Secondary rule: when chords would crowd, open up the gaps between words (never past 24px).
+      const flat = textPositions.map((p) => xOfPos(p, 0));
+      let ws = 0;
+      for (let i = 1; i < flat.length; i++) {
+        const spaces = (line.text.slice(textPositions[i - 1], textPositions[i]).match(/ /g) ?? []).length;
+        if (spaces > 0) ws = Math.max(ws, (46 - (flat[i] - flat[i - 1])) / spaces);
+      }
+      ws = Math.min(24, Math.max(0, Math.ceil(ws)));
+      setWordSpacing((prev) => (prev === ws ? prev : ws));
+      const raw = textPositions.map((p) => xOfPos(p, ws));
       const out: number[] = [];
       raw.forEach((x, i) => out.push(Math.max(x, i ? out[i - 1] + 46 : x)));
       setChordXs((prev) => (prev.length === out.length && prev.every((v, i) => Math.abs(v - out[i]) < 0.5) ? prev : out));
@@ -785,6 +796,7 @@ function LineRow({
               return;
             }
           }}
+          style={wordSpacing ? { wordSpacing } : undefined}
           placeholder={line._isChordOverflow ? "…continued — type to make this its own line" : isBlankSongFirstLine ? "Start writing…" : "Write your lyric line…"}
           className={cn(
             "w-full min-h-[1.875rem] bg-transparent border-0 outline-none resize-none overflow-hidden font-display type-body leading-[1.875rem] text-foreground placeholder:italic placeholder:text-muted-foreground/60 dark:placeholder:opacity-40 px-1 ml-1 break-words",
