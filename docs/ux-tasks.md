@@ -132,7 +132,7 @@ Spec for E1: `docs/data-model-spec.md` (draft).
 
 ## D. From the report, not yet discussed
 
-- 💬 **D1 Chords aren't tied to words** (chords sit on a fixed grid). Biggest
+- 💬 **D1 (decided, not built) Chords aren't tied to words**: two anchors per chord. Chords view = time (beat), authoritative, gap-free unless the user leaves a bar empty. Lyrics view = secondary anchor on a word and character offset, set by when it is sung, and it follows text edits. Reordering in one view no longer reorders the other. Original note: (chords sit on a fixed grid). Biggest
   ambiguity in the app. (Report 3.1)
 - ✅ **D2 Chord chips are 19×28 px.** (touch target now 42×44; tapping beside the chip counts.) Enlarge the hit area to ≥44 px. (Report 3.3)
 - ✅ **D3 Chord picker labels.** "Line" not "Block" everywhere; Bass and Octave labelled; one Add in JAM (the # key); JAM lists the line's existing chords; JAM exits with the same amber Done as Type; Add moves JAM on to the next line.
@@ -168,3 +168,7 @@ Spec for E1: `docs/data-model-spec.md` (draft).
 | 2026-12-03 | Markers snap to nearest beat with latency compensation; fine nudge for manual sync |
 | 2026-12-03 | Time signature change offers rescale or keep-beats for chords |
 | 2026-12-03 | Chord row visible by default; tutorial opt-in; new song starts with "Start writing…" |
+
+| 2026-12-04 | D1: lyric position is a secondary anchor; the Chords view beat position is the authority |
+| 2026-12-04 | E7: keep the bottom chord toolbar as the one toolbar, driven from Edit; drop the inline action row |
+| 2026-12-04 | E9: stretch engine loads on first use (dynamic import), bakes from the original |
