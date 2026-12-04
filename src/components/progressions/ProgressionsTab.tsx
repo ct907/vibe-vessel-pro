@@ -505,9 +505,13 @@ function PatternBlock({
       {/* Toolbar moved below the pattern grid (#7). */}
 
       {blockLyricLines.length > 0 && (
-        <div className="mb-1.5 flex flex-col gap-0.5">
+        <div
+          className="mb-2 flex flex-col gap-0.5 border-l-2 pl-2 select-none"
+          style={{ borderColor: "color-mix(in oklch, var(--ink-soft) 25%, transparent)" }}
+          aria-label="Lyrics for this line"
+        >
           {blockLyricLines.map((text, i) => (
-            <span key={i} className="text-[12px] leading-tight text-[var(--ink-soft)] truncate">
+            <span key={i} className="font-display italic text-[15px] leading-snug text-[var(--ink-soft)] opacity-60 break-words">
               {text}
             </span>
           ))}

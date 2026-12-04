@@ -76,7 +76,7 @@ cards. The user picks which layer is maximized; the other two get partial contro
   **only visible in this view**. The per-section Chords toggle goes away (chord row
   is always the partial layer). Partial chord controls: add by typing, in-key swap,
   delete, move.
-- 🟡 **E4 Chords view.** Built: it is the existing chord editor (beat length, resize, JAM, progressions, Spice, format, octave/bass, sound, key change) with the saturated header removed, notes removed, and the audio strip added; each block already shows its lyric line as reference. Not done: dimmed lyric reference styling, and its toolbar is not yet regrouped. Chord row maximized: beat length, drag-resize, JAM, Browse
+- ✅ **E4 Chords view.** Built: it is the existing chord editor (beat length, resize, JAM, progressions, Spice, format, octave/bass, sound, key change) with the saturated header removed, notes removed, and the audio strip added; each block already shows its lyric line as reference. The lyric reference is now dimmed: italic lyric font at 60 % with a thin rule on its left, wrapping in full rather than cut off, and not selectable. Not done: regrouping its toolbar (the E7 button layout, parked). Chord row maximized: beat length, drag-resize, JAM, Browse
   progressions, Spice, Format chords, octave/bass, sound for this section, key
   change, add bar. Lyrics shown dim as reference.
 - ✅ **E5 Record view.** Takes list (with star, rename, detect chords) moved here from Lyrics view; the ruler now uses the same section timeline as the audio layer. Multitrack editor (tracks, clips, takes, overdub, section
