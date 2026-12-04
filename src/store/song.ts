@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { fromV4, toV4, type SongFileV4 } from "@/lib/song-format";
 import { backupPreV4, isPreV4 } from "@/lib/song-backup";
 import { nanoid } from "nanoid";
-import { resolveTextPositions, shiftTextPositions } from "@/lib/lyric-anchor";
+import { LEAD_IN, anchorStops, resolveTextPositions, shiftTextPositions } from "@/lib/lyric-anchor";
 import { ChordSymbol, transposeChord, transposeKey, Mode, parseChord, rootToPc } from "@/lib/music/chords";
 import { usePlaybackStore } from "@/store/playback";
 import { useSoundStore, type SoundSettings } from "@/store/sound";
@@ -2798,7 +2798,7 @@ export const useSongStore = create<SongState>((rawSet, get) => {
         .sort((a, b) => a.lyricsPlacement!.slotIndex - b.lyricsPlacement!.slotIndex);
       if (!onLine.some((c) => c.id === chordId)) return {};
       const current = resolveTextPositions(line.text, onLine.map((c) => c.id), sec.chordTextPos);
-      const posById = new Map(onLine.map((c, i) => [c.id, c.id === chordId ? Math.max(0, Math.min(line.text.length, pos)) : current[i]]));
+      const posById = new Map(onLine.map((c, i) => [c.id, c.id === chordId ? Math.max(anchorStops(line.text).length ? LEAD_IN : 0, Math.min(line.text.length, pos)) : current[i]]));
       // Left to right by position; the moved chord goes after equals on the side it came from.
       const order = [...onLine].sort((a, b) => posById.get(a.id)! - posById.get(b.id)! || (a.id === chordId ? 1 : b.id === chordId ? -1 : 0));
       const slotOf = new Map(order.map((c, i) => [c.id, i * 2]));

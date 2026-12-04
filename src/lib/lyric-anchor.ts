@@ -1,19 +1,24 @@
-/** Where chords sit over a lyric line: a character offset into its text, snapped to word starts by default. */
+/**
+ * Where chords sit over a lyric line: a character offset into its text, snapped to word starts.
+ * Two extra stops: LEAD_IN (before the first word) and `text.length` (after the last word).
+ */
+
+export const LEAD_IN = -1;
 
 export function wordStarts(text: string): number[] {
   return Array.from(text.matchAll(/\S+/g), (m) => m.index ?? 0);
 }
 
-export function nearestWordStart(text: string, idx: number): number {
+/** Every place a chord can sit: before the first word, each word start, after the last word. Empty when there are no words. */
+export function anchorStops(text: string): number[] {
   const starts = wordStarts(text);
-  if (!starts.length) return 0;
-  return starts.reduce((best, s) => (Math.abs(s - idx) < Math.abs(best - idx) ? s : best), starts[0]);
+  return starts.length ? [LEAD_IN, ...starts, text.length] : [];
 }
 
-/** Next (dir 1) or previous (dir -1) word start after `pos`, or null at the ends. */
-export function stepWordStart(text: string, pos: number, dir: -1 | 1): number | null {
-  const starts = wordStarts(text);
-  const next = dir === 1 ? starts.find((s) => s > pos) : [...starts].reverse().find((s) => s < pos);
+/** Next (dir 1) or previous (dir -1) stop after `pos`, or null at the ends. */
+export function stepStop(text: string, pos: number, dir: -1 | 1): number | null {
+  const stops = anchorStops(text);
+  const next = dir === 1 ? stops.find((s) => s > pos) : [...stops].reverse().find((s) => s < pos);
   return next ?? null;
 }
 
@@ -23,17 +28,18 @@ export function stepWordStart(text: string, pos: number, dir: -1 | 1): number | 
  */
 export function resolveTextPositions(text: string, ids: string[], stored: Record<string, number> | undefined): number[] {
   const starts = wordStarts(text);
+  const min = starts.length ? LEAD_IN : 0;
   const out: number[] = [];
   ids.forEach((id, i) => {
     const s = stored?.[id];
     const spread = starts.length ? starts[Math.min(starts.length - 1, Math.floor((i * starts.length) / ids.length))] : 0;
-    const pos = Math.min(s ?? spread, text.length);
-    out.push(Math.max(pos, out[i - 1] ?? 0));
+    const pos = Math.max(min, Math.min(s ?? spread, text.length));
+    out.push(Math.max(pos, out[i - 1] ?? min));
   });
   return out;
 }
 
-/** Keeps chords on the same words when text before them is edited. */
+/** Keeps chords on the same words when text before them is edited, and end-of-line chords at the end. */
 export function shiftTextPositions(
   stored: Record<string, number> | undefined,
   ids: string[],
@@ -47,7 +53,13 @@ export function shiftTextPositions(
   let next: Record<string, number> | undefined;
   for (const id of ids) {
     const pos = stored[id];
-    if (pos == null || pos <= prefix) continue;
+    if (pos == null) continue;
+    if (pos === oldText.length && pos > 0 && oldText.trim()) {
+      next ??= { ...stored };
+      next[id] = newText.length;
+      continue;
+    }
+    if (pos <= prefix) continue;
     next ??= { ...stored };
     next[id] = Math.max(prefix, Math.min(newText.length, pos + delta));
   }

@@ -1,14 +1,22 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { useSongStore } from "@/store/song";
-import { nearestWordStart, resolveTextPositions, shiftTextPositions, stepWordStart } from "@/lib/lyric-anchor";
+import { LEAD_IN, anchorStops, resolveTextPositions, shiftTextPositions, stepStop } from "@/lib/lyric-anchor";
 
 describe("lyric anchors", () => {
-  it("snaps and steps by word start", () => {
+  it("steps by word start, with a stop before the first word and after the last", () => {
     const t = "hello big world";
-    expect(nearestWordStart(t, 7)).toBe(6);
-    expect(stepWordStart(t, 0, 1)).toBe(6);
-    expect(stepWordStart(t, 6, -1)).toBe(0);
-    expect(stepWordStart(t, 10, 1)).toBeNull();
+    expect(anchorStops(t)).toEqual([LEAD_IN, 0, 6, 10, 15]);
+    expect(anchorStops("  ")).toEqual([]);
+    expect(stepStop(t, 0, 1)).toBe(6);
+    expect(stepStop(t, 6, -1)).toBe(0);
+    expect(stepStop(t, 0, -1)).toBe(LEAD_IN);
+    expect(stepStop(t, 10, 1)).toBe(15);
+    expect(stepStop(t, 15, 1)).toBeNull();
+    expect(stepStop(t, LEAD_IN, -1)).toBeNull();
+  });
+  it("keeps edge positions only while the line has words", () => {
+    expect(resolveTextPositions("one two", ["a", "b"], { a: LEAD_IN, b: 7 })).toEqual([LEAD_IN, 7]);
+    expect(resolveTextPositions("", ["a"], { a: LEAD_IN })).toEqual([0]);
   });
   it("spreads unplaced chords over the words and never goes backwards", () => {
     expect(resolveTextPositions("one two three four", ["a", "b"], undefined)).toEqual([0, 8]);
@@ -17,6 +25,11 @@ describe("lyric anchors", () => {
   it("keeps chords on their word when text before them changes", () => {
     expect(shiftTextPositions({ a: 4 }, ["a"], "one two", "oh one two")).toEqual({ a: 7 });
     expect(shiftTextPositions({ a: 4 }, ["a"], "one two", "one two!")).toEqual({ a: 4 });
+  });
+  it("keeps a chord after the last word at the end as the line grows or shrinks", () => {
+    expect(shiftTextPositions({ a: 7 }, ["a"], "one two", "one two three")).toEqual({ a: 13 });
+    expect(shiftTextPositions({ a: 13 }, ["a"], "one two three", "one two")).toEqual({ a: 7 });
+    expect(shiftTextPositions({ a: LEAD_IN }, ["a"], "one two", "oh one two")).toEqual({ a: LEAD_IN });
   });
 });
 
@@ -67,5 +80,24 @@ describe("time signature per section", () => {
     s = useSongStore.getState();
     expect(s.meta.beatsPerBar).toBe(6);
     expect(s.sections[0].timeSig).toBeUndefined();
+  });
+});
+
+describe("setChordTextPos at the line edges", () => {
+  beforeEach(() => { localStorage.clear(); useSongStore.getState().resetSong(); });
+  it("puts a chord before the first word and another after the last", () => {
+    const st = useSongStore.getState();
+    const sec = st.sections[0];
+    const line = sec.lines[0];
+    st.setLineText(sec.id, line.id, "one two");
+    const a = st.placeChordInSlot(sec.id, line.id, 0, { root: "C", quality: "maj", display: "C" })!.id;
+    const b = st.placeChordInSlot(sec.id, line.id, 2, { root: "G", quality: "maj", display: "G" })!.id;
+    useSongStore.getState().setChordTextPos(sec.id, line.id, b, LEAD_IN);
+    useSongStore.getState().setChordTextPos(sec.id, line.id, a, 7);
+    const s2 = useSongStore.getState().sections[0];
+    expect(s2.chordTextPos).toMatchObject({ [a]: 7, [b]: LEAD_IN });
+    expect(s2.chords.filter((c) => c.lyricsPlacement?.lineId === line.id).map((c) => c.id)).toEqual([b, a]);
+    useSongStore.getState().setLineText(sec.id, line.id, "one two three");
+    expect(useSongStore.getState().sections[0].chordTextPos).toMatchObject({ [a]: 13, [b]: LEAD_IN });
   });
 });
