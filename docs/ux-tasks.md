@@ -171,3 +171,8 @@ Spec for E1: `docs/data-model-spec.md` (draft).
 | 2026-12-04 | D1: lyric position is a secondary anchor; the Chords view beat position is the authority |
 | 2026-12-04 | E7: keep the bottom chord toolbar as the one toolbar, driven from Edit; drop the inline action row |
 | 2026-12-04 | E9: stretch engine loads on first use (dynamic import), bakes from the original |
+| 2026-12-04 | E10: a section stores a time signature only when it differs from the song's; changing the song's clears the overrides |
+| 2026-12-04 | B5: the header keeps the Notes toggle only for sections that have notes; naming a custom section lives in Edit (Custom… / Rename…) |
+| 2026-12-04 | E7: instrument preset and Sound panel live at the top of the Chords view; dark mode joins the background settings under Appearance |
+| 2026-12-04 | E9: the stretch grip snaps to beats and keeps the clip's start; the trim handles keep trimming |
+| 2026-12-04 | C1: a line selection can span sections; clicking into a line to type ends it |
