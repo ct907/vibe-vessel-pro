@@ -71,14 +71,12 @@ import {
   Type,
   WholeWord,
   Music2,
-  KeyRound,
   Mic,
   Play,
   Square,
   Check,
   Guitar,
   NotebookPen,
-  SlidersHorizontal,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ConfirmDeleteDialog } from "@/components/common/ConfirmDeleteDialog";
@@ -1048,6 +1046,21 @@ function SectionCard({
     setCustomRenameOpen(false);
   };
 
+  const sectionRequest = useUIStore((st) => (st.sectionRequest?.sectionId === section.id ? st.sectionRequest : null));
+  useEffect(() => {
+    if (!sectionRequest) return;
+    useUIStore.getState().setSectionRequest(null);
+    if (sectionRequest.kind === "sound") setSoundOpen(true);
+    else if (sectionRequest.kind === "keyChange") {
+      setPendingKeyChange(false);
+      setTimeout(() => setPendingKeyChange(true), 0);
+    } else if (section.type === "custom") {
+      setDraftLabel(section.label);
+      setCustomRenameOpen(true);
+    } else changeSectionType("custom");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sectionRequest]);
+
   const changeSectionType = (next: SectionType) => {
     if (next === "custom") {
       prevTypeRef.current = section.type;
@@ -1152,18 +1165,6 @@ function SectionCard({
           />
         </button>
 
-        {section.type === "custom" && (
-          <Button
-            size="icon"
-            variant="ghost"
-            className="h-7 w-7"
-            onClick={() => setCustomRenameOpen(true)}
-            aria-label="Rename custom section"
-          >
-            <Pencil className="h-3.5 w-3.5" />
-          </Button>
-        )}
-
         {!isFirstSection && (
           <KeyChangeSticker
             sectionId={section.id}
@@ -1174,7 +1175,7 @@ function SectionCard({
           />
         )}
 
-        {!isMobile && sectionToggles}
+        {!isMobile && hasComment && sectionToggles}
 
           <div className="ml-auto flex items-center gap-2">
             <button
@@ -1336,19 +1337,6 @@ function SectionCard({
                     <DropdownMenuSeparator />
                   </>
                 )}
-                {effectiveOffset === 0 && (
-                  <DropdownMenuItem
-                    onClick={() => setPendingKeyChange(true)}
-                    disabled={isFirstSection}
-                    title={isFirstSection ? "Key changes start from the second section" : undefined}
-                  >
-                    <KeyRound className="h-4 w-4" /> Add Key Change
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => setSoundOpen(true)}>
-                  <SlidersHorizontal className="h-4 w-4" /> Sound for this section…
-                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   className="text-destructive focus:text-destructive"
@@ -1366,7 +1354,7 @@ function SectionCard({
           </div>
 
       </div>
-      {isMobile && <div className="flex items-center gap-2 pb-2">{sectionToggles}</div>}
+      {isMobile && hasComment && <div className="flex items-center gap-2 pb-2">{sectionToggles}</div>}
       </div>
 
       <div className="empty:hidden mt-1 px-1"><SectionAudioStrip sectionId={section.id} /></div>

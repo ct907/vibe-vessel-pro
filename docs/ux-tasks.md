@@ -44,7 +44,7 @@ Check this file before starting UX work. Tick items off and add new decisions he
   becomes a custom section. Keyboard only; mobile uses the toolbar.
 - ✅ **B4 Rename "Add Lyrics Section" → "Add".** It expands into a toolbar with the
   section types, and leaves room for other things later.
-- 🟡 **B5 Floating toolbar: one Add + one Edit.** Step 1 done: bottom bar is Record · Edit · Add; Edit acts on the blue-highlighted section (type, colour, up/down, duplicate, two-tap delete) and does not steal focus from the lyric line. Still in the ⋮ menu: key change, sound, notes toggle, rename custom. Edit for selected lines / a chord comes with C1 and the chord work. Edit shows what it targets by a
+- 🟡 **B5 Floating toolbar: one Add + one Edit.** Step 1 done: bottom bar is Record · Edit · Add; Edit acts on the blue-highlighted section (type, colour, up/down, duplicate, two-tap delete) and does not steal focus from the lyric line. Step 2 done: key change, sound, the notes toggle and naming a custom section (Custom… / Rename…) are in the Edit panel; the section header keeps the Notes toggle only when the section has notes, and the rename pencil is gone. The Chords view's ⋮ menu keeps its own copies until E7 reflows that view. Edit for selected lines / a chord comes with C1 and the chord work. Edit shows what it targets by a
   **blue highlight** on the section / selected lines / chord, not by text. Move the section ⋮ menu items
   (move, change type, duplicate, colour, key change, sound, delete) into the Edit
   side of the toolbar. Trial it and compare with the menu. Toolbar buttons must not

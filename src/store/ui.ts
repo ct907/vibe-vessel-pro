@@ -79,6 +79,9 @@ interface UIState {
   /** A clip to select when Record view opens, set by tapping an audio chip. */
   pendingClip: { trackId: string; blobId: string } | null;
   setPendingClip: (c: { trackId: string; blobId: string } | null) => void;
+  /** A section dialog to open, asked for by the Edit panel; the section consumes and clears it. */
+  sectionRequest: { sectionId: string; kind: "keyChange" | "sound" | "rename" } | null;
+  setSectionRequest: (r: { sectionId: string; kind: "keyChange" | "sound" | "rename" } | null) => void;
   /** What was last copied: lyrics, chords or both, as per-line items. */
   lineClip: LineClip | null;
   setLineClip: (c: LineClip | null) => void;
@@ -122,6 +125,8 @@ export const useUIStore = create<UIState>()(persist((set) => ({
   setSpiceLineId: (spiceLineId) => set({ spiceLineId }),
   pendingClip: null,
   setPendingClip: (pendingClip) => set({ pendingClip }),
+  sectionRequest: null,
+  setSectionRequest: (sectionRequest) => set({ sectionRequest }),
   lineClip: null,
   setLineClip: (lineClip) => set({ lineClip }),
   activeSectionId: null,

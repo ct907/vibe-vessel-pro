@@ -11,7 +11,7 @@ interface KeyChangeStickerProps {
   explicitOffset: number | undefined;
   /** When true, render in pending/edit mode even if effectiveOffset is 0. */
   startInEditMode?: boolean;
-  /** Called when the user cancels while in just-added state (no offset committed yet). */
+  /** Called whenever the editor closes, so the caller can leave edit mode. */
   onCancelInitial?: () => void;
 }
 
@@ -73,12 +73,14 @@ export function KeyChangeSticker({
       );
     }
     setOpen(next);
+    if (!next) onCancelInitial?.();
   };
 
   const handleConfirm = () => {
     const next = clampOffset(draft);
     setSectionKeyChangeOffset(sectionId, next === 0 ? undefined : next);
     setOpen(false);
+    onCancelInitial?.();
   };
 
   const handleRemove = () => {

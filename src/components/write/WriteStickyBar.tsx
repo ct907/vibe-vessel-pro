@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { nanoid } from "nanoid";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, Copy, MoveVertical, Pencil, Plus, Scissors, SplitSquareVertical, Trash2, X, ClipboardPaste } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, MoveVertical, Pencil, Plus, Scissors, SplitSquareVertical, Trash2, X, ClipboardPaste, KeyRound, SlidersHorizontal, NotebookPen, Type } from "lucide-react";
 import { copyLines, cutLines, deleteLines, pasteLines } from "@/lib/line-clipboard";
 import { TimeSigPicker } from "@/components/song/TimeSigPicker";
 import { SECTION_COLOR_KEYS } from "@/components/section/SectionColorPicker";
@@ -346,10 +346,41 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
                     {t === "pre-chorus" ? "Pre-Chorus" : t}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => { setEditOpen(false); useUIStore.getState().setSectionRequest({ sectionId: active.id, kind: "rename" }); }}
+                  aria-pressed={active.type === "custom"}
+                  className={"inline-flex items-center gap-1 rounded-lg px-3 h-9 type-label font-semibold " + (active.type === "custom" ? "btn-sculpt-amber" : "btn-sculpt-cream")}
+                >
+                  <Type className="h-4 w-4" />{active.type === "custom" ? "Rename…" : "Custom…"}
+                </button>
               </div>
-              <div className="flex items-center justify-center gap-2">
-                <span className="type-label text-white/80">Time</span>
-                <TimeSigPicker sectionId={active.id} className="btn-sculpt-cream border-0" />
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <TimeSigPicker sectionId={active.id} className="btn-sculpt-cream border-0 w-[88px]" />
+                <button
+                  type="button"
+                  disabled={activeIndex <= 0}
+                  title={activeIndex <= 0 ? "Key changes start from the second section" : undefined}
+                  onClick={() => { setEditOpen(false); useUIStore.getState().setSectionRequest({ sectionId: active.id, kind: "keyChange" }); }}
+                  className="btn-sculpt-cream inline-flex h-9 items-center gap-1 rounded-lg px-3 type-label font-semibold disabled:opacity-40"
+                >
+                  <KeyRound className="h-4 w-4" />Key change
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setEditOpen(false); useUIStore.getState().setSectionRequest({ sectionId: active.id, kind: "sound" }); }}
+                  className="btn-sculpt-cream inline-flex h-9 items-center gap-1 rounded-lg px-3 type-label font-semibold"
+                >
+                  <SlidersHorizontal className="h-4 w-4" />Sound
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={!!active.notesOpen}
+                  onClick={() => useSongStore.getState().setSectionNotesOpen(active.id, !active.notesOpen)}
+                  className={"inline-flex h-9 items-center gap-1 rounded-lg px-3 type-label font-semibold " + (active.notesOpen ? "btn-sculpt-amber" : "btn-sculpt-cream")}
+                >
+                  <NotebookPen className="h-4 w-4" />Notes
+                </button>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-1.5">
                 {SECTION_COLOR_KEYS.map((c) => (
