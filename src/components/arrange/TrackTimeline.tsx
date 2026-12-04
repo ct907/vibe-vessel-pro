@@ -34,6 +34,7 @@ import { startRecording, type RecorderHandle } from "@/lib/audio/recorder";
 import { ensureTempo } from "@/components/common/TempoGateDialog";
 import { putAudioBlob, deleteAudioBlob, getAudioBlob } from "@/lib/audio/blob-store";
 import { getAudioContext } from "@/lib/audio/context";
+import { roundTripSec } from "@/lib/audio/latency";
 import { scheduleCountIn } from "@/lib/audio/metronome";
 import { useMetronomeStore } from "@/store/metronome";
 import { decodeBlob, cachedPeaks, invalidatePeaks } from "@/lib/audio/waveform";
@@ -766,7 +767,8 @@ export function TrackTimeline() {
         // Line the take up with the backing: drop the count-in from its head
         // so the audio heard at the playhead lands at the playhead.
         const fromSec = take?.fromSec ?? useRecordingsStore.getState().playheadSec;
-        const lead = take ? take.playAt - take.recStartedAt : 0;
+        // Over backing, the take also lands late by the device's round-trip delay.
+        const lead = take ? take.playAt - take.recStartedAt + roundTripSec(getAudioContext(), handle.inputLatencySec) : 0;
         const trimStartSec = Math.min(durationSec, Math.max(0, lead));
         if (durationSec - trimStartSec < 0.05) {
           toast("Stopped during the count-in — nothing recorded.");

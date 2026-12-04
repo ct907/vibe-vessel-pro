@@ -1,3 +1,5 @@
+import { getAudioContext } from "@/lib/audio/context";
+import { outputLatencySec } from "@/lib/audio/latency";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useDefaultsStore, DEFAULTS_FALLBACK } from "@/store/defaults";
@@ -40,8 +42,12 @@ const Defaults = () => {
     setDefaultChordLength,
     setDefaultPatternBars,
     setDefaultOctave,
+    recordLatencyMs,
+    setRecordLatencyMs,
     reset,
   } = useDefaultsStore();
+
+  const measuredMs = Math.round(outputLatencySec(getAudioContext()) * 1000);
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -98,6 +104,18 @@ const Defaults = () => {
             min={2}
             max={6}
             onCommit={setDefaultOctave}
+          />
+        </Field>
+
+        <Field
+          label="Recording delay adjustment (ms)"
+          help={`Takes recorded over the backing are moved earlier by the delay this device reports (about ${measuredMs} ms here, plus the mic's own delay when the browser reports it). If takes still land late, add more; if early, go negative. Range −200 to 500.`}
+        >
+          <DefaultNumberInput
+            value={recordLatencyMs}
+            min={-200}
+            max={500}
+            onCommit={setRecordLatencyMs}
           />
         </Field>
       </main>

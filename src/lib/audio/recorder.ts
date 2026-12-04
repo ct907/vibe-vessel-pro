@@ -1,3 +1,4 @@
+import { inputLatencySec } from "@/lib/audio/latency";
 import { getAudioContext } from "@/lib/audio/context";
 import { normalizeRecording } from "@/lib/audio/normalize";
 
@@ -25,6 +26,8 @@ export interface RecorderHandle {
   stop: () => Promise<{ blob: Blob; durationSec: number; mime: string }>;
   cancel: () => void;
   mime: string;
+  /** Mic delay reported by the browser for this take, in seconds. */
+  inputLatencySec: number;
 }
 
 export async function startRecording(opts: {
@@ -106,5 +109,5 @@ export async function startRecording(opts: {
     stream.getTracks().forEach((t) => t.stop());
   };
 
-  return { stop, cancel, mime };
+  return { stop, cancel, mime, inputLatencySec: inputLatencySec(stream) };
 }
