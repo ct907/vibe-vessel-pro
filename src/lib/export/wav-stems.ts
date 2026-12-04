@@ -9,7 +9,7 @@ const SAMPLE_RATE = 44100;
 
 // ── WAV encoder ────────────────────────────────────────────────────────────
 
-function encodeWav(buffer: AudioBuffer): Uint8Array {
+export function encodeWav(buffer: AudioBuffer): Uint8Array {
   const numCh = 2;
   const sampleRate = buffer.sampleRate;
   const numSamples = buffer.length;

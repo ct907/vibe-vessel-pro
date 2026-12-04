@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { StretchButton } from "./StretchButton";
 import { useUIStore } from "@/store/ui";
 import { nanoid } from "nanoid";
 import { cn } from "@/lib/utils";
@@ -502,7 +503,7 @@ export function TrackTimeline() {
     window.setTimeout(() => {
       if (undone) return;
       const referenced = new Set(
-        useRecordingsStore.getState().tracks.flatMap((tr) => tr.clips.map((c) => c.blobId)),
+        useRecordingsStore.getState().tracks.flatMap((tr) => tr.clips.flatMap((c) => (c.stretch ? [c.blobId, c.stretch.originalBlobId] : [c.blobId]))),
       );
       blobIds.forEach((id) => { if (!referenced.has(id)) void deleteAudioBlob(id); });
     }, 8000);
@@ -1334,6 +1335,11 @@ export function TrackTimeline() {
             >
               <Scissors className="h-3.5 w-3.5" /> Split
             </button>
+            <StretchButton
+              track={selectedTrack}
+              clip={selectedClip}
+              onSwapped={(blobId) => setSelected({ trackId: selectedTrack.id, blobId })}
+            />
             {(selectedClip.loopSec ?? 0) > clipBodySec(selectedClip) + 0.001 && (
               <button
                 type="button"

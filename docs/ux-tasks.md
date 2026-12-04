@@ -86,9 +86,7 @@ cards. The user picks which layer is maximized; the other two get partial contro
   timecode label. Tapping it opens Record view with that clip selected.
 - ⬜ **E8 Latency compensation.** Estimate input latency, manual offset in settings,
   applied to clip starts and marker taps. New work (none exists).
-- ⬜ **E9 Audio stretch.** Pitch-preserving preview, offline bake on confirm, ±25% cap
-  with a warning, original kept for revert (also after reload). Needs a WASM
-  time-stretch library. New work.
+- 🟡 **E9 Audio stretch.** Built: Stretch button on a selected clip (Record view), speed slider 75–125 % with a warning past ±15 %, pitch-preserving, baked offline on Apply and always from the untouched original, Revert restores it (the original stays in storage, also after reload). The engine (`@soundtouchjs/core`, pure JS) is loaded by dynamic import on first Apply, so it is not in the main bundle. Decision: tried the WASM Signalsmith engine first; its AudioWorklet never became ready in the test browser here, so I could not verify it. Not done: stretch by dragging a clip edge, and a bars-fit shortcut.
 - ⬜ **E10 Time signature per section**, with the rescale/keep-beats prompt.
 - 🟡 **E7 Cleanup.** Done: Sort mode removed (the grip handle replaces it, with edge auto-scroll, in both Lyrics and Chords views), Arrange banner text removed, Tempo block removed from the main menu (the Key·Time·BPM pill has it), Chords view opens straight into the editor (no "Add Chords" card). Still open: one chord toolbar, moving Sound and background pattern into Appearance / Chords view.
   Original item: One chord toolbar (drop the older floating one), one takes
