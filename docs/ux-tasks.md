@@ -34,7 +34,8 @@ Check this file before starting UX work. Tick items off and add new decisions he
   fill for the whole section (header + lines), from the section colour; default
   is a very light paper shade. Replace the ♪ icon with a **drag handle** that
   reorders the section. (Done: header is transparent, whole section has one light
-  tint, grip handle drags to reorder by dropping on another section.)
+  tint, grip handle drags to reorder by dropping on another section. Tints doubled in
+  saturation on 2026-12-04 at the user's request.)
 - ✅ **B2 Add after the focused section.** The Add action inserts the new section
   after the section that holds the caret, or at the end if none. The active section
   gets a subtle **blue** highlight so the landing spot is visible. No implicit
@@ -57,13 +58,21 @@ Context: writers may record first and write later, and nobody uses Arrange's cho
 blocks. One song, three layers (lyrics, chords, audio), shown on the same section
 cards. The user picks which layer is maximized; the other two get partial controls.
 
-- 🟡 **E1 Data model rewrite (foundation).** Step 1 done: `migrateToV4` and the derived `sectionTimeline` in
-  `src/lib/music/timeline.ts` with tests (Dream On fixture, v2 and v1 files). Next: wire
-  into load, then switch readers, then delete the mirrors. One record per chord (line, slot,
-  startBeat, lengthBeats). Remove the copies on `line.chords` and the Arrange
-  pattern blocks (116 reads in 15 files, ~80 lines of mirror syncing in
-  `store/song.ts`). Section gets a length in bars. Migrate saved songs, recents,
-  zip backups and Drive projects. Existing chord-conservation tests stay green.
+- ✅ **E1 Data model rewrite (foundation).** Saved files are now v4: each chord is stored
+  once (`{id, chord, lineId, slot, lengthBeats}`), each lyric line carries its Chords-view grid
+  (bar size, locked length, crop), and the lyric-row copies and Arrange blocks are no longer
+  written. Chords on a line play back to back, so their beat positions are derived, not stored.
+  v1–v3 files (autosave, library, zips, Drive, offline versions) still open: v4 is expanded into
+  the old shape and goes through the same validation and repairs. Backup: the first time a
+  pre-v4 song would be overwritten (the autosaved song, or a library song), its old copy is kept
+  in a separate store; Defaults → "Copies from before the file update" lists them with Open and
+  Download. Fixed on the way: v1 files loaded every chord twice. Code: `src/lib/song-format.ts`,
+  `src/lib/song-backup.ts`, tests in `src/test/song-format.test.ts` (Dream On and the tester
+  song round-trip to an identical in-memory song and playback). Decision: in memory the store
+  still keeps the two projections (rebuilt from `section.chords` after every edit); removing
+  them means rewriting ~300 readers for no visible change, so it is not planned. The Chords
+  view's per-line blocks became its bar grid rather than going away (E4). Section start times
+  stay derived from their chords (no stored `startSec`).
 - ✅ **E11 Tempo gate.** New songs start with `tempoSet: false`; the first Record opens
   a tap-tempo dialog (tap pad, time signature, one-tap "Use 92 BPM and record").
   Older saves count as set.
@@ -96,13 +105,15 @@ cards. The user picks which layer is maximized; the other two get partial contro
   dialog first.
 - ✅ **O2 resolved — sections are bookmarks.** Moving or resizing a section never
   moves audio; sections move around the audio by timecode.
-- 💬 **O3 — audio inside a section.** Lyric lines have no time, so in Lyrics view the
-  strip marks the whole section. Chords view can be time-accurate.
+- ✅ **O3 resolved — audio inside a section.** Lyric lines stay without time; the strip still
+  marks the whole section. A section's Play button starts playback at the section's place
+  on the clock, and audio that overlaps it plays from that timecode (mid-clip if the clip
+  began earlier). Works for sections with no chords too; the button shows Stop while it plays.
 - ✅ **O4 resolved — resize:** next section shifts later when this one grows, earlier when it shrinks.
 - ✅ **O5 resolved — tempo change with audio:** dialog offers stretch (preview, then bake) or fix-the-grid.
 - ✅ **O6 resolved — markers** snap to the nearest beat with input-latency compensation, plus a fine nudge control.
 
-Spec for E1: `docs/data-model-spec.md` (draft).
+Spec for E1: `docs/data-model-spec.md` (draft; see its "Built" note for what shipped).
 
 ### Revised build order
 
@@ -131,7 +142,7 @@ Spec for E1: `docs/data-model-spec.md` (draft).
 
 ## D. From the report, not yet discussed
 
-- 🟡 **D1 (Lyrics side built; Chords-view beat positions unchanged) Chords aren't tied to words**: two anchors per chord. Chords view = time (beat), authoritative, gap-free unless the user leaves a bar empty. Lyrics view = secondary anchor on a word and character offset, set by when it is sung, and it follows text edits. Reordering in one view no longer reorders the other. Built: each lyric-row chord has a text position (`section.chordTextPos`, a character offset), snapped to word starts. Chips sit over their word, tapping the row picks the nearest word, chords added in a run step along the words, chips drag along the line, the toolbar arrows step word to word, and positions follow text edits. Chords with no stored position spread over the words in order. Not built: finer-than-word (syllable) placement; when chips would crowd, the line's word spacing opens up (up to 24 px); chords stacked on one word still sit side by side. Bulk entry (presets, Nashville numbers) still needs rearranging by hand. Moving a chord past another in Lyrics view reordering Chords view is intended (it is how composers reorder). Original note: (chords sit on a fixed grid). Biggest
+- 🟡 **D1 (Lyrics side built; Chords-view beat positions unchanged) Chords aren't tied to words**: two anchors per chord. Chords view = time (beat), authoritative, gap-free unless the user leaves a bar empty. Lyrics view = secondary anchor on a word and character offset, set by when it is sung, and it follows text edits. Reordering in one view no longer reorders the other. Built: each lyric-row chord has a text position (`section.chordTextPos`, a character offset), snapped to word starts. Chips sit over their word, tapping the row picks the nearest word, chords added in a run step along the words, chips drag along the line, the toolbar arrows step word to word, and positions follow text edits. Chords with no stored position spread over the words in order. A chord can also sit before the first word (the lyric indents to make room) or after the last word (it stays at the end as the line grows). Not built, by decision: syllable placement; when chips would crowd, the line's word spacing opens up (up to 24 px); chords stacked on one word still sit side by side. Bulk entry (presets, Nashville numbers) still needs rearranging by hand. Moving a chord past another in Lyrics view reordering Chords view is intended (it is how composers reorder). Original note: (chords sit on a fixed grid). Biggest
   ambiguity in the app. (Report 3.1)
 - ✅ **D2 Chord chips are 19×28 px.** (touch target now 42×44; tapping beside the chip counts.) Enlarge the hit area to ≥44 px. (Report 3.3)
 - ✅ **D3 Chord picker labels.** "Line" not "Block" everywhere; Bass and Octave labelled; one Add in JAM (the # key); JAM lists the line's existing chords; JAM exits with the same amber Done as Type; Add moves JAM on to the next line.
@@ -176,3 +187,7 @@ Spec for E1: `docs/data-model-spec.md` (draft).
 | 2026-12-04 | E7: instrument preset and Sound panel live at the top of the Chords view; dark mode joins the background settings under Appearance |
 | 2026-12-04 | E9: the stretch grip snaps to beats and keeps the clip's start; the trim handles keep trimming |
 | 2026-12-04 | C1: a line selection can span sections; clicking into a line to type ends it |
+| 2026-12-04 | O3: a section's Play starts at the section's start on the clock; overlapping audio plays from that timecode |
+| 2026-12-04 | E1: saved format v4 (one record per chord, grid per line); in-memory projections stay; pre-v4 copies kept and restorable |
+| 2026-12-04 | D1: no syllable placement; a chord can sit before the first word or after the last word of a line |
+| 2026-12-04 | Section colour tints at twice the chroma (light and dark); header fills unchanged |

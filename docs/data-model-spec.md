@@ -1,5 +1,15 @@
 # Data model spec — one clock, one chord record (DRAFT, for review)
 
+> **Built (2026-12-04): saved format v4**, a narrower version of this draft. See
+> `src/lib/song-format.ts`. Each chord is stored once as `{id, chord, lineId, slot,
+> lengthBeats}`; each lyric line carries its Chords-view grid (`beatsPerBar`, optional
+> `lockedBeats` and `playBeats`); there is no `progression` and no `line.chords` in the file.
+> Not adopted from this draft: stored `startBeat` (chords on a line are gap-free, so it is
+> derived), stored section `startSec` / `meta.endSec` (section length still comes from its
+> chords), and the `row` field (overflow rows are a display matter and aren't saved). In
+> memory the store keeps its projections, rebuilt from `section.chords` after every edit.
+> Older files still open; pre-v4 copies are kept and can be restored from Defaults.
+
 Task E1 in `docs/ux-tasks.md`. Nothing here is built. Items marked **ASSUMED** are my
 defaults where you haven't decided yet.
 

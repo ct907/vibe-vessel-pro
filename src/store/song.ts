@@ -1,6 +1,8 @@
 import { create } from "zustand";
+import { fromV4, toV4, type SongFileV4 } from "@/lib/song-format";
+import { backupPreV4, isPreV4 } from "@/lib/song-backup";
 import { nanoid } from "nanoid";
-import { resolveTextPositions, shiftTextPositions } from "@/lib/lyric-anchor";
+import { LEAD_IN, anchorStops, resolveTextPositions, shiftTextPositions } from "@/lib/lyric-anchor";
 import { ChordSymbol, transposeChord, transposeKey, Mode, parseChord, rootToPc } from "@/lib/music/chords";
 import { usePlaybackStore } from "@/store/playback";
 import { useSoundStore, type SoundSettings } from "@/store/sound";
@@ -454,7 +456,7 @@ export interface SongState {
 
   // ---- persistence ----
   loadFromJSON: (data: unknown) => void;
-  toJSON: () => SerializedSong;
+  toJSON: () => SongFileV4;
 }
 
 export interface SerializedSong {
@@ -946,11 +948,13 @@ function recomputeSectionChordsFromMirrors(
   sectionPatterns: PatternBlock[],
 ): SectionChord[] {
   const pcByMirror = new Map<string, { patternId: string; pc: PatternChord }>();
+  const pcById = new Map<string, { patternId: string; pc: PatternChord }>();
   const pcAll: { patternId: string; pc: PatternChord }[] = [];
   sectionPatterns.forEach((p) => {
     const sortedPcs = [...p.chords].sort((a, b) => a.startBeat - b.startBeat);
     sortedPcs.forEach((pc) => {
       pcAll.push({ patternId: p.id, pc });
+      pcById.set(pc.id, { patternId: p.id, pc });
       if (pc.mirrorId) pcByMirror.set(pc.mirrorId, { patternId: p.id, pc });
     });
   });
@@ -965,7 +969,9 @@ function recomputeSectionChordsFromMirrors(
       return as - bs;
     });
     sorted.forEach((a) => {
-      const mirror = a.mirrorId ? pcByMirror.get(a.mirrorId) : undefined;
+      // v1 files point the anchor's mirrorId at the block chord's own id.
+      const found = a.mirrorId ? pcByMirror.get(a.mirrorId) ?? pcById.get(a.mirrorId) : undefined;
+      const mirror = found && !usedPcIds.has(found.pc.id) ? found : undefined;
       if (mirror) usedPcIds.add(mirror.pc.id);
       out.push({
         id: a.id,
@@ -2792,7 +2798,7 @@ export const useSongStore = create<SongState>((rawSet, get) => {
         .sort((a, b) => a.lyricsPlacement!.slotIndex - b.lyricsPlacement!.slotIndex);
       if (!onLine.some((c) => c.id === chordId)) return {};
       const current = resolveTextPositions(line.text, onLine.map((c) => c.id), sec.chordTextPos);
-      const posById = new Map(onLine.map((c, i) => [c.id, c.id === chordId ? Math.max(0, Math.min(line.text.length, pos)) : current[i]]));
+      const posById = new Map(onLine.map((c, i) => [c.id, c.id === chordId ? Math.max(anchorStops(line.text).length ? LEAD_IN : 0, Math.min(line.text.length, pos)) : current[i]]));
       // Left to right by position; the moved chord goes after equals on the side it came from.
       const order = [...onLine].sort((a, b) => posById.get(a.id)! - posById.get(b.id)! || (a.id === chordId ? 1 : b.id === chordId ? -1 : 0));
       const slotOf = new Map(order.map((c, i) => [c.id, i * 2]));
@@ -4112,8 +4118,9 @@ export const useSongStore = create<SongState>((rawSet, get) => {
     // Loading a project clears history.
     undoStack.length = 0;
     redoStack.length = 0;
-    const parsed = data as any;
+    let parsed = data as any;
     if (!parsed) return;
+    if (parsed.version === 4) parsed = fromV4(parsed as SongFileV4);
 
     // v1 (lyrics: LyricLine[]) → v2 migration: wrap lines in a single Verse section.
     if (parsed.version === 1 && Array.isArray(parsed.lyrics)) {
@@ -4436,7 +4443,7 @@ export const useSongStore = create<SongState>((rawSet, get) => {
       return { ...sec, lines, chords };
     });
     const width = typeof window !== "undefined" ? window.innerWidth : 0;
-    return {
+    return toV4({
       version: 3,
       meta: s.meta,
       sections: cleanedSections,
@@ -4454,7 +4461,7 @@ export const useSongStore = create<SongState>((rawSet, get) => {
         lastEditedDevice: getDeviceTypeForWidth(width),
         lastEditedAt: Date.now(),
       } : undefined,
-    };
+    });
   },
   };
 });
@@ -4467,6 +4474,8 @@ export function hydrateFromStorage() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return;
     const data = JSON.parse(raw);
+    // The next autosave writes v4 over it; keep the old copy first.
+    if (isPreV4(data)) void backupPreV4({ key: "live", name: data.meta?.title || "Current song", savedAt: Date.now(), song: data });
     useSongStore.getState().loadFromJSON(data);
   } catch { /* ignore */ }
 }
@@ -4569,7 +4578,7 @@ export async function buildProjectZipBlob(): Promise<Blob> {
     import("@/lib/audio/blob-store"),
     import("@/lib/audio/waveform"),
   ]);
-  const songJson = useSongStore.getState().toJSON() as SerializedSong & { recordings?: { tracks: unknown[] }; takes?: unknown[] };
+  const songJson: SongFileV4 & { recordings?: { tracks: unknown[] }; takes?: unknown[] } = useSongStore.getState().toJSON();
   const recordingsJson = useRecordingsStore.getState().toJSON();
   const takesJson = useTakesStore.getState().toJSON();
   songJson.recordings = recordingsJson;

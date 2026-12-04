@@ -940,20 +940,9 @@ function SectionGroup({
 
   const playbackCurrent = usePlaybackStore((s) => s.current);
   const isGlobalPlaying = usePlaybackStore((s) => s.isPlaying);
-  const isSectionPlaying = isGlobalPlaying && blocks.some((b) => b.id === playbackCurrent?.patternId);
+  const startedHere = usePlaybackStore((s) => s.startFromSectionId === sectionId);
+  const isSectionPlaying = isGlobalPlaying && (blocks.some((b) => b.id === playbackCurrent?.patternId) || (startedHere && !playbackCurrent));
 
-  const firstSectionChord = useMemo(() => {
-    if (!section?.chords.length) return null;
-    const blockOrder = new Map(blocks.map((b, i) => [b.id, i]));
-    const withPlacement = section.chords.filter((c) => c.progressionPlacement != null);
-    if (!withPlacement.length) return null;
-    return withPlacement.sort((a, b) => {
-      const ao = blockOrder.get(a.progressionPlacement!.patternId) ?? Infinity;
-      const bo = blockOrder.get(b.progressionPlacement!.patternId) ?? Infinity;
-      if (ao !== bo) return ao - bo;
-      return a.progressionPlacement!.startBeat - b.progressionPlacement!.startBeat;
-    })[0];
-  }, [section?.chords, blocks]);
 
   function acceptCustomName() {
     const trimmed = draftLabel.trim() || "Section";
@@ -1047,17 +1036,12 @@ function SectionGroup({
           <div className="ml-auto flex items-center gap-2">
             <button
               type="button"
-              disabled={!firstSectionChord && !isSectionPlaying}
               onClick={() => {
                 if (isSectionPlaying) {
                   window.dispatchEvent(new Event("lovable:request-stop"));
                   return;
                 }
-                if (!firstSectionChord?.progressionPlacement) return;
-                usePlaybackStore.getState().setStartFromChord(
-                  firstSectionChord.progressionPlacement.patternId,
-                  firstSectionChord.id,
-                );
+                usePlaybackStore.getState().setStartFromSection(sectionId);
                 window.dispatchEvent(new Event("lovable:request-play"));
               }}
               className={cn(

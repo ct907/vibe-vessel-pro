@@ -21,7 +21,7 @@ import {
   type PatternBlock,
 } from "@/store/song";
 import { usePlaybackStore } from "@/store/playback";
-import { nearestWordStart, resolveTextPositions, stepWordStart, wordStarts } from "@/lib/lyric-anchor";
+import { LEAD_IN, anchorStops, resolveTextPositions, stepStop } from "@/lib/lyric-anchor";
 import { ChordChip } from "@/components/chord/ChordChip";
 import { ChordPickerSheet } from "@/components/chord/ChordPickerSheet";
 import { JamCanvas } from "@/components/chord/JamCanvas";
@@ -119,6 +119,8 @@ const SECTION_TYPES: SectionType[] = ["verse", "chorus", "bridge", "intro", "out
  * actual drop target. (Reproduces issue 4 in the bug report.)
  */
 let measureCtx: CanvasRenderingContext2D | null = null;
+/** Horizontal room one chord chip needs on the lyric row. */
+const CHIP_GAP = 46;
 
 function chordsBySlot(chords: ChordAnchor[]): (ChordAnchor | undefined)[] {
   const out: (ChordAnchor | undefined)[] = new Array(CHORD_ROW_SLOTS).fill(undefined);
@@ -437,6 +439,9 @@ function LineRow({
   const textPositions = resolveTextPositions(line.text, lineChords.map((c) => c.id), section.chordTextPos);
 
   // x (in the chord row) of a character position, measured with the lyric field's own font.
+  // Chords before the first word indent the lyric by one chip each, so they sit in front of it.
+  const leadIns = textPositions.filter((p) => p === LEAD_IN).length;
+  const leadIndent = leadIns * CHIP_GAP;
   const [wordSpacing, setWordSpacing] = useState(0);
   const xOfPos = useCallback((pos: number, spacing = wordSpacing) => {
     const ta = lyricInputRef.current;
@@ -447,16 +452,21 @@ function LineRow({
     const g = (measureCtx ??= document.createElement("canvas").getContext("2d"));
     if (g) { g.font = cs.font; g.letterSpacing = cs.letterSpacing; }
     const base = ta.getBoundingClientRect().left - row.getBoundingClientRect().left + (parseFloat(cs.paddingLeft) || 0);
+    if (pos === LEAD_IN) return base;
     const before = line.text.slice(0, pos);
-    return base + (g ? g.measureText(before).width : pos * 8) + (before.match(/ /g)?.length ?? 0) * spacing;
-  }, [line.text, wordSpacing]);
+    const atEnd = pos > 0 && pos >= line.text.length;
+    return base + leadIndent + (g ? g.measureText(before).width : pos * 8) + (before.match(/ /g)?.length ?? 0) * spacing + (atEnd ? 10 : 0);
+  }, [line.text, wordSpacing, leadIndent]);
 
+  // The lead-in target sits a chip's width left of the first word, so it can be reached
+  // (drag past the line's start) even while the lyric isn't indented yet.
   const textPosAtX = (clientX: number) => {
     const row = chordRowRef.current;
-    const starts = wordStarts(line.text);
-    if (!row || !starts.length) return 0;
+    const stops = anchorStops(line.text);
+    if (!row || !stops.length) return 0;
     const x = clientX - row.getBoundingClientRect().left;
-    return starts.reduce((best, st) => (Math.abs(xOfPos(st) - x) < Math.abs(xOfPos(best) - x) ? st : best), starts[0]);
+    const xOf = (p: number) => (p === LEAD_IN ? xOfPos(stops[1]) - (leadIns ? CHIP_GAP : 24) : xOfPos(p));
+    return stops.reduce((best, st) => (Math.abs(xOf(st) - x) < Math.abs(xOf(best) - x) ? st : best), stops[0]);
   };
 
   useLayoutEffect(() => {
@@ -465,14 +475,14 @@ function LineRow({
       const flat = textPositions.map((p) => xOfPos(p, 0));
       let ws = 0;
       for (let i = 1; i < flat.length; i++) {
-        const spaces = (line.text.slice(textPositions[i - 1], textPositions[i]).match(/ /g) ?? []).length;
-        if (spaces > 0) ws = Math.max(ws, (46 - (flat[i] - flat[i - 1])) / spaces);
+        const spaces = (line.text.slice(Math.max(0, textPositions[i - 1]), textPositions[i]).match(/ /g) ?? []).length;
+        if (spaces > 0) ws = Math.max(ws, (CHIP_GAP - (flat[i] - flat[i - 1])) / spaces);
       }
       ws = Math.min(24, Math.max(0, Math.ceil(ws)));
       setWordSpacing((prev) => (prev === ws ? prev : ws));
       const raw = textPositions.map((p) => xOfPos(p, ws));
       const out: number[] = [];
-      raw.forEach((x, i) => out.push(Math.max(x, i ? out[i - 1] + 46 : x)));
+      raw.forEach((x, i) => out.push(Math.max(x, i ? out[i - 1] + CHIP_GAP : x)));
       setChordXs((prev) => (prev.length === out.length && prev.every((v, i) => Math.abs(v - out[i]) < 0.5) ? prev : out));
     };
     measure();
@@ -861,7 +871,7 @@ function LineRow({
               return;
             }
           }}
-          style={wordSpacing ? { wordSpacing } : undefined}
+          style={wordSpacing || leadIndent ? { wordSpacing: wordSpacing || undefined, textIndent: leadIndent || undefined } : undefined}
           placeholder={line._isChordOverflow ? "…continued — type to make this its own line" : isBlankSongFirstLine ? "Start writing…" : "Write your lyric line…"}
           className={cn(
             "w-full min-h-[1.875rem] bg-transparent border-0 outline-none resize-none overflow-hidden font-display type-body leading-[1.875rem] text-foreground placeholder:italic placeholder:text-muted-foreground/60 dark:placeholder:opacity-40 px-1 ml-1 break-words",
@@ -1082,18 +1092,9 @@ function SectionCard({
   }, [section.chords, sectionBlocks]);
   const playbackCurrent = usePlaybackStore((s) => s.current);
   const isGlobalPlaying = usePlaybackStore((s) => s.isPlaying);
-  const isSectionPlaying = isGlobalPlaying && sectionBlocks.some((b) => b.id === playbackCurrent?.patternId);
-  const firstSectionChord = useMemo(() => {
-    const blockOrder = new Map(sectionBlocks.map((b, i) => [b.id, i]));
-    const withPlacement = section.chords.filter((c) => c.progressionPlacement != null);
-    if (!withPlacement.length) return null;
-    return [...withPlacement].sort((a, b) => {
-      const ao = blockOrder.get(a.progressionPlacement!.patternId) ?? Infinity;
-      const bo = blockOrder.get(b.progressionPlacement!.patternId) ?? Infinity;
-      if (ao !== bo) return ao - bo;
-      return a.progressionPlacement!.startBeat - b.progressionPlacement!.startBeat;
-    })[0];
-  }, [section.chords, sectionBlocks]);
+  const startedHere = usePlaybackStore((s) => s.startFromSectionId === section.id);
+  // A section with no chords has no playhead chord; it counts as playing while it was the start point.
+  const isSectionPlaying = isGlobalPlaying && (sectionBlocks.some((b) => b.id === playbackCurrent?.patternId) || (startedHere && !playbackCurrent));
 
   useEffect(() => {
     setDraftLabel(section.label);
@@ -1247,17 +1248,12 @@ function SectionCard({
           <div className="ml-auto flex items-center gap-2">
             <button
               type="button"
-              disabled={!firstSectionChord && !isSectionPlaying}
               onClick={() => {
                 if (isSectionPlaying) {
                   window.dispatchEvent(new Event("lovable:request-stop"));
                   return;
                 }
-                if (!firstSectionChord?.progressionPlacement) return;
-                usePlaybackStore.getState().setStartFromChord(
-                  firstSectionChord.progressionPlacement.patternId,
-                  firstSectionChord.id,
-                );
+                usePlaybackStore.getState().setStartFromSection(section.id);
                 window.dispatchEvent(new Event("lovable:request-play"));
               }}
               className={cn(
@@ -2398,7 +2394,7 @@ export function LyricsTab({ onSwitchTab, showOnboarding = true }: LyricsTabProps
     let nextPos = picker.textPos;
     if (placed && picker.textPos != null) {
       useSongStore.getState().setChordTextPos(picker.sectionId, picker.lineId, placed.id, picker.textPos);
-      nextPos = stepWordStart(line.text, picker.textPos, 1) ?? picker.textPos;
+      nextPos = stepStop(line.text, picker.textPos, 1) ?? picker.textPos;
     }
     setPickerQuery("");
     setPicker((prev) =>
@@ -2440,7 +2436,7 @@ export function LyricsTab({ onSwitchTab, showOnboarding = true }: LyricsTabProps
         nextSlot = Math.min(CHORD_ROW_SLOTS - 1, (result?.slotIndex ?? nextSlot) + chordSlotWidth(chord.display) + 1);
         if (result && nextPos != null) {
           useSongStore.getState().setChordTextPos(picker.sectionId, picker.lineId, result.id, nextPos);
-          nextPos = stepWordStart(lineText, nextPos, 1) ?? nextPos;
+          nextPos = stepStop(lineText, nextPos, 1) ?? nextPos;
         }
       }
     });
@@ -2895,10 +2891,10 @@ export function LyricsTab({ onSwitchTab, showOnboarding = true }: LyricsTabProps
         const textStep = (t: { id: string; sectionId: string; lineId: string }, dir: -1 | 1) => {
           const sec = sections.find((x) => x.id === t.sectionId);
           const line = sec?.lines.find((l) => l.id === t.lineId);
-          if (!sec || !line || !wordStarts(line.text).length) return { words: false as const };
+          if (!sec || !line || !anchorStops(line.text).length) return { words: false as const };
           const ids = getLineChordsViaSSOT(sec, line.id).map((a) => a.id);
           const pos = resolveTextPositions(line.text, ids, sec.chordTextPos)[ids.indexOf(t.id)] ?? 0;
-          return { words: true as const, to: stepWordStart(line.text, pos, dir) };
+          return { words: true as const, to: stepStop(line.text, pos, dir) };
         };
         const canStep = (t: { id: string; sectionId: string; lineId: string }, dir: -1 | 1) => {
           const r = textStep(t, dir);

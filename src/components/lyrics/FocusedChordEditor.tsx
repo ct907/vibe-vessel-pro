@@ -17,7 +17,7 @@ import { toast } from "sonner";
 import { ArrowLeftRight, ChevronRight, Plus } from "lucide-react";
 import { PresetList } from "@/components/progressions/PresetList";
 import { SlashBassPicker } from "@/components/chord/ChordPickerSheet";
-import { stepWordStart } from "@/lib/lyric-anchor";
+import { stepStop } from "@/lib/lyric-anchor";
 import { ChordInputTabs } from "@/components/chord/ChordInputTabs";
 
 interface LyricsModeProps {
@@ -119,7 +119,7 @@ export function FocusedChordEditor(props: Props) {
     if (placed && pos != null) {
       useSongStore.getState().setChordTextPos(props.sectionId, lyricsLineId, placed.id, pos);
       const text = useSongStore.getState().sections.find((x) => x.id === props.sectionId)?.lines.find((l) => l.id === lyricsLineId)?.text ?? "";
-      textPosRef.current = stepWordStart(text, pos, 1) ?? pos;
+      textPosRef.current = stepStop(text, pos, 1) ?? pos;
     }
     return placed;
   };
