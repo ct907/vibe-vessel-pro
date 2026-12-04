@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { nanoid } from "nanoid";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, Copy, MoveVertical, Pencil, Plus, Scissors, SplitSquareVertical, Trash2, X, ClipboardPaste, KeyRound, SlidersHorizontal, NotebookPen, Type } from "lucide-react";
-import { copyLines, cutLines, deleteLines, pasteLines } from "@/lib/line-clipboard";
+import { copyLines, cutLines, deleteLines, pasteLines, songLines } from "@/lib/line-clipboard";
 import { TimeSigPicker } from "@/components/song/TimeSigPicker";
 import { SECTION_COLOR_KEYS } from "@/components/section/SectionColorPicker";
 import { useTakesStore } from "@/store/takes";
@@ -81,7 +81,7 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
   const activeLineId = useUIStore((s) => s.activeLineId);
   const splitIndex = active && activeLineId ? active.lines.findIndex((l) => l.id === activeLineId) : -1;
   const selSection = lineSel ? sections.find((x) => x.id === lineSel.sectionId) : undefined;
-  const lastSelected = selSection && lineSel ? selSection.lines.filter((l) => lineSel.ids.includes(l.id)).pop() : undefined;
+  const lastSelected = lineSel?.ids.length ? songLines().filter((x) => lineSel.ids.includes(x.lineId)).pop() : undefined;
   const keepFocus = (e: React.SyntheticEvent) => e.preventDefault();
 
   // Pin the bar to the top of the on-screen keyboard instead of the layout
@@ -267,7 +267,7 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
                   {lineSel.ids.length === 0 ? "Tick the lines you want" : `${lineSel.ids.length} ${lineSel.ids.length === 1 ? "line" : "lines"} selected`}
                 </span>
                 <div className="flex items-center gap-2">
-                  <button type="button" onClick={() => useUIStore.getState().setLineSel({ sectionId: selSection.id, ids: selSection.lines.map((l) => l.id) })} className="type-label font-semibold text-white/80 underline">
+                  <button type="button" onClick={() => useUIStore.getState().setLineSel({ sectionId: selSection.id, ids: [...new Set([...lineSel.ids, ...selSection.lines.filter((l) => !l._isChordOverflow).map((l) => l.id)])] })} className="type-label font-semibold text-white/80 underline">
                     Select all
                   </button>
                   <button type="button" aria-label="Done selecting" onClick={() => useUIStore.getState().setLineSel(null)} className="btn-sculpt-cream inline-flex h-8 items-center rounded-lg px-3 type-label font-semibold">
@@ -286,8 +286,8 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
                           type="button"
                           aria-label={`${verb} ${m}`}
                           onClick={() => {
-                            if (verb === "Copy") copyLines(selSection.id, lineSel.ids, m);
-                            else cutLines(selSection.id, lineSel.ids, m);
+                            if (verb === "Copy") copyLines(lineSel.ids, m);
+                            else cutLines(lineSel.ids, m);
                           }}
                           className="btn-sculpt-cream inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg type-label font-semibold capitalize"
                         >
@@ -303,8 +303,8 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
                       aria-label="Paste"
                       disabled={!lineClip || !lastSelected}
                       onClick={() => {
-                        const created = lastSelected ? pasteLines(selSection.id, lastSelected.id) : [];
-                        if (created.length) useUIStore.getState().setLineSel({ sectionId: selSection.id, ids: created });
+                        const created = lastSelected ? pasteLines(lastSelected.sectionId, lastSelected.lineId) : [];
+                        if (created.length && lastSelected) useUIStore.getState().setLineSel({ sectionId: lastSelected.sectionId, ids: created });
                       }}
                       className="btn-sculpt-cream inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg type-label font-semibold disabled:opacity-40"
                     >
@@ -316,7 +316,7 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
                     <button
                       type="button"
                       aria-label="Delete lines"
-                      onClick={() => { deleteLines(selSection.id, lineSel.ids, "both"); useUIStore.getState().setLineSel(null); }}
+                      onClick={() => { deleteLines(lineSel.ids, "both"); useUIStore.getState().setLineSel(null); }}
                       className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg bg-destructive type-label font-semibold text-[var(--destructive-foreground)]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />Delete

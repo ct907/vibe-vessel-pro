@@ -5,16 +5,31 @@ type Mode = LineClip["mode"];
 
 const section = (id: string) => useSongStore.getState().sections.find((s) => s.id === id);
 
-/** Selected ids in reading order, so copies and moves keep the song's order. */
-function ordered(sectionId: string, ids: string[]): string[] {
-  const want = new Set(ids);
-  return (section(sectionId)?.lines ?? []).filter((l) => want.has(l.id)).map((l) => l.id);
+/** Every selectable line in song order, across sections (chord-overflow rows belong to the line above). */
+export function songLines(): { sectionId: string; lineId: string }[] {
+  return useSongStore.getState().sections.flatMap((sec) =>
+    sec.lines.filter((l) => !l._isChordOverflow).map((l) => ({ sectionId: sec.id, lineId: l.id })),
+  );
 }
 
-export function copyLines(sectionId: string, ids: string[], mode: Mode) {
-  const sec = section(sectionId);
-  if (!sec) return;
-  const items = ordered(sectionId, ids).map((id) => {
+/** The lines from `fromId` to `toId` inclusive, in song order, whichever comes first. */
+export function lineRange(fromId: string, toId: string): string[] {
+  const all = songLines().map((x) => x.lineId);
+  const a = all.indexOf(fromId);
+  const b = all.indexOf(toId);
+  if (a < 0 || b < 0) return [];
+  return all.slice(Math.min(a, b), Math.max(a, b) + 1);
+}
+
+/** Selected ids in song order with their sections, so copies and moves keep the song's order. */
+function ordered(ids: string[]): { sectionId: string; lineId: string }[] {
+  const want = new Set(ids);
+  return songLines().filter((x) => want.has(x.lineId));
+}
+
+export function copyLines(ids: string[], mode: Mode) {
+  const items = ordered(ids).map(({ sectionId, lineId: id }) => {
+    const sec = section(sectionId)!;
     const line = sec.lines.find((l) => l.id === id)!;
     const chords = getLineChordsViaSSOT(sec, id)
       .filter((a) => a.slotIndex != null)
@@ -25,10 +40,10 @@ export function copyLines(sectionId: string, ids: string[], mode: Mode) {
   if (mode !== "chords") void navigator.clipboard?.writeText(items.map((i) => i.text).join("\n")).catch(() => {});
 }
 
-export function deleteLines(sectionId: string, ids: string[], mode: Mode) {
+export function deleteLines(ids: string[], mode: Mode) {
   withHistoryGroup(() => {
     const st = useSongStore.getState();
-    for (const id of ordered(sectionId, ids)) {
+    for (const { sectionId, lineId: id } of ordered(ids)) {
       const sec = section(sectionId);
       const line = sec?.lines.find((l) => l.id === id);
       if (!sec || !line) continue;
@@ -45,9 +60,9 @@ export function deleteLines(sectionId: string, ids: string[], mode: Mode) {
   });
 }
 
-export function cutLines(sectionId: string, ids: string[], mode: Mode) {
-  copyLines(sectionId, ids, mode);
-  deleteLines(sectionId, ids, mode);
+export function cutLines(ids: string[], mode: Mode) {
+  copyLines(ids, mode);
+  deleteLines(ids, mode);
 }
 
 /**

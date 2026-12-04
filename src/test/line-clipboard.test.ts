@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { useSongStore } from "@/store/song";
 import { useUIStore } from "@/store/ui";
-import { copyLines, cutLines, deleteLines, pasteLines } from "@/lib/line-clipboard";
+import { copyLines, cutLines, deleteLines, pasteLines, lineRange } from "@/lib/line-clipboard";
 import dreamon from "./dreamon-song.json";
 
 const total = () => useSongStore.getState().sections.reduce((n, s) => n + s.chords.length, 0);
@@ -26,7 +26,7 @@ describe("typed line clipboard", () => {
   it("copy both then paste adds new lines with their chords after the target", () => {
     const { sec, ids, chordCount } = pick();
     const before = total();
-    copyLines(sec.id, ids, "both");
+    copyLines(ids, "both");
     const created = pasteLines(sec.id, ids[1]);
     expect(created).toHaveLength(2);
     const after = useSongStore.getState().sections.find((s) => s.id === sec.id)!;
@@ -39,10 +39,10 @@ describe("typed line clipboard", () => {
   it("lyrics only pastes text without chords; chords only pastes onto existing lines", () => {
     const { sec, ids } = pick();
     const before = total();
-    copyLines(sec.id, ids, "lyrics");
+    copyLines(ids, "lyrics");
     pasteLines(sec.id, ids[1]);
     expect(total()).toBe(before);
-    copyLines(sec.id, ids, "chords");
+    copyLines(ids, "chords");
     const lines = useSongStore.getState().sections.find((s) => s.id === sec.id)!.lines;
     const blank = lines.find((l) => !l.chords.length)!;
     pasteLines(sec.id, blank.id);
@@ -53,7 +53,7 @@ describe("typed line clipboard", () => {
   it("cut both removes lines and their chords; undo restores them", () => {
     const { sec, ids, chordCount } = pick();
     const before = total();
-    cutLines(sec.id, ids, "both");
+    cutLines(ids, "both");
     expect(total()).toBe(before - chordCount);
     consistent();
     useSongStore.getState().undo();
@@ -63,10 +63,27 @@ describe("typed line clipboard", () => {
   it("delete chords only keeps the lyrics", () => {
     const { sec, ids } = pick();
     const texts = ids.map((id) => sec.lines.find((l) => l.id === id)!.text);
-    deleteLines(sec.id, ids, "chords");
+    deleteLines(ids, "chords");
     const after = useSongStore.getState().sections.find((s) => s.id === sec.id)!;
     expect(ids.map((id) => after.lines.find((l) => l.id === id)!.text)).toEqual(texts);
     expect(ids.every((id) => after.lines.find((l) => l.id === id)!.chords.length === 0)).toBe(true);
+    consistent();
+  });
+
+  it("selects, copies and deletes across sections in song order", () => {
+    const secs = useSongStore.getState().sections.filter((x) => x.lines.length >= 2);
+    const [a, b] = secs;
+    const from = a.lines[a.lines.length - 1].id;
+    const to = b.lines[0].id;
+    const range = lineRange(to, from);
+    expect(range[0]).toBe(from);
+    expect(range[range.length - 1]).toBe(to);
+    copyLines([to, from], "lyrics");
+    expect(useUIStore.getState().lineClip!.items.map((i) => i.text)).toEqual([a.lines[a.lines.length - 1].text, b.lines[0].text]);
+    deleteLines([from, to], "both");
+    const ids = useSongStore.getState().sections.flatMap((x) => x.lines.map((l) => l.id));
+    expect(ids).not.toContain(from);
+    expect(ids).not.toContain(to);
     consistent();
   });
 });

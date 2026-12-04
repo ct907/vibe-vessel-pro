@@ -118,10 +118,10 @@ Spec for E1: `docs/data-model-spec.md` (draft).
 
 ## C. Multi-line selection and moving lines (decided, details in discussion)
 
-- 🟡 **C1 Row selection (Notion-style block selection).** Inside a line, normal text
+- ✅ **C1 Row selection (Notion-style block selection).** Inside a line, normal text
   selection. Esc or dragging past the edge selects whole lines; Shift+↑/↓ extends;
   on mobile long-press then tap more. Lines and chord rows are selected as pairs
-  (line A, chord A, line B, chord B). Built: Esc on a line selects it, Shift+↑/↓ extends, ↑/↓ moves, Enter edits, Delete removes; section menu "Select lines…" shows checkboxes for touch. Selection stays inside one section. Not built: drag past the edge, long-press, selecting across sections.
+  (line A, chord A, line B, chord B). Built: Esc on a line selects it, Shift+↑/↓ extends, ↑/↓ moves, Enter edits, Delete removes; section menu "Select lines…" shows checkboxes for touch. Now also built: dragging a text selection (mouse) out of its line switches to selecting whole lines from there to the line under the pointer; on touch, a long press selects the line, and taps on other lines add or remove them while selecting (no keyboard pops up); selection, Shift+↑/↓, copy, cut, delete, paste and Move all work across sections, in song order. Clicking into a line to type ends the selection. While lines are selected, the page gets extra room at the bottom so the last lines can scroll above the selection panel.
 - ✅ **C2 Typed clipboard.** Cut, copy and paste lyrics only, chords only, or both,
   so chords can be separated from their lines and the reverse. Pasting **both**
   inserts new lines after the target line.

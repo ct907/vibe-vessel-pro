@@ -83,7 +83,7 @@ import { ConfirmDeleteDialog } from "@/components/common/ConfirmDeleteDialog";
 import { SpiceSheet } from "@/components/progressions/SpiceSheet";
 import { SectionDragHandle } from "@/components/section/SectionDragHandle";
 import { SectionAudioStrip } from "@/components/section/SectionAudioStrip";
-import { dropSelectedLines, copyLines, cutLines, deleteLines, pasteLines } from "@/lib/line-clipboard";
+import { dropSelectedLines, copyLines, cutLines, deleteLines, pasteLines, songLines, lineRange } from "@/lib/line-clipboard";
 import { sectionTintStyle, SectionColorPicker, SECTION_COLOR_KEYS } from "@/components/section/SectionColorPicker";
 import { KeyChangeSticker } from "@/components/section/KeyChangeSticker";
 import { SectionToggleButton } from "@/components/section/SectionToggleButton";
@@ -267,12 +267,12 @@ function LineRow({
   }, [spiceRequest, line.id]);
   const lineSel = useUIStore((s) => s.lineSel);
   const movingLines = useUIStore((s) => s.movingLines);
-  const selecting = lineSel?.sectionId === sectionId;
+  const selecting = !!lineSel;
   const lineSelected = selecting && lineSel!.ids.includes(line.id);
   const toggleLineSelected = () => {
-    if (!lineSel || lineSel.sectionId !== sectionId) return;
+    if (!lineSel) return;
     const ids = lineSelected ? lineSel.ids.filter((x) => x !== line.id) : [...lineSel.ids, line.id];
-    useUIStore.getState().setLineSel({ sectionId, ids });
+    useUIStore.getState().setLineSel({ sectionId: lineSelected ? lineSel.sectionId : sectionId, ids });
   };
   const isMobile = useIsMobile();
   const sheetOpen = useUIStore((s) => s.focusedEditorOpen);
@@ -300,6 +300,55 @@ function LineRow({
   const playingAnchorId = isPlaying && playbackCurrent?.mirrorId ? playbackCurrent.mirrorId : null;
 
   const lyricInputRef = useRef<HTMLTextAreaElement>(null);
+  // A long press (touch) starts line selection; the tap that ends it must not open the keyboard.
+  const longPressRef = useRef<{ timer: number; x: number; y: number } | null>(null);
+  const suppressFocusRef = useRef(false);
+  const cancelLongPress = () => {
+    if (longPressRef.current) window.clearTimeout(longPressRef.current.timer);
+    longPressRef.current = null;
+  };
+  const onLyricPointerDown = (e: React.PointerEvent<HTMLTextAreaElement>) => {
+    suppressFocusRef.current = false;
+    if (e.button !== 0) return;
+    if (e.pointerType === "touch") {
+      if (useUIStore.getState().lineSel) return;
+      longPressRef.current = {
+        x: e.clientX,
+        y: e.clientY,
+        timer: window.setTimeout(() => {
+          longPressRef.current = null;
+          suppressFocusRef.current = true;
+          lyricInputRef.current?.blur();
+          window.getSelection()?.removeAllRanges();
+          navigator.vibrate?.(10);
+          useUIStore.getState().setLineSel({ sectionId, ids: [line.id] });
+        }, 500),
+      };
+      return;
+    }
+    if (e.pointerType !== "mouse") return;
+    // Dragging a text selection out of this line turns it into a selection of whole lines.
+    let lineMode = false;
+    const onMove = (ev: PointerEvent) => {
+      const overId = (document.elementFromPoint(ev.clientX, ev.clientY)?.closest("[data-line-id]") as HTMLElement | null)?.dataset.lineId;
+      if (!overId || (!lineMode && overId === line.id)) return;
+      const ids = lineRange(line.id, overId);
+      if (!ids.length) return;
+      if (!lineMode) {
+        lineMode = true;
+        lyricInputRef.current?.blur();
+        window.getSelection()?.removeAllRanges();
+      }
+      const over = songLines().find((x) => x.lineId === overId);
+      useUIStore.getState().setLineSel({ sectionId: over?.sectionId ?? sectionId, ids });
+    };
+    const onUp = () => {
+      document.removeEventListener("pointermove", onMove);
+      document.removeEventListener("pointerup", onUp);
+    };
+    document.addEventListener("pointermove", onMove);
+    document.addEventListener("pointerup", onUp);
+  };
   const rowRef = useRef<HTMLDivElement>(null);
 
   // Stable refs so the keydown handler always reads the freshest values.
@@ -627,7 +676,25 @@ function LineRow({
           data-lyric-input={line.id}
           value={line.text}
           rows={1}
+          readOnly={selecting && isMobile}
+          onPointerDown={onLyricPointerDown}
+          onPointerMove={(e) => {
+            const lp = longPressRef.current;
+            if (lp && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 8) cancelLongPress();
+          }}
+          onPointerUp={cancelLongPress}
+          onPointerCancel={cancelLongPress}
+          onContextMenu={(e) => { if (suppressFocusRef.current || longPressRef.current) e.preventDefault(); }}
+          onClick={() => {
+            if (suppressFocusRef.current) { suppressFocusRef.current = false; return; }
+            if (selecting && isMobile) toggleLineSelected();
+          }}
           onFocus={(e) => {
+            if (suppressFocusRef.current || (selecting && isMobile)) {
+              e.currentTarget.blur();
+              return;
+            }
+            if (selecting && !movingLines) useUIStore.getState().setLineSel(null);
             noteLyricCaret(sectionId, line.id, e.currentTarget.selectionStart ?? 0);
             onTextFocus();
           }}
@@ -2453,8 +2520,6 @@ export function LyricsTab({ onSwitchTab, showOnboarding = true }: LyricsTabProps
       const el = document.activeElement as HTMLElement | null;
       if (el && (el.tagName === "TEXTAREA" || el.tagName === "INPUT" || el.isContentEditable)) return;
       const ui = useUIStore.getState();
-      const sec = useSongStore.getState().sections.find((x) => x.id === lineSel.sectionId);
-      if (!sec) return;
       const ids = lineSel.ids;
       const mod = e.metaKey || e.ctrlKey;
       const key = e.key.toLowerCase();
@@ -2464,31 +2529,31 @@ export function LyricsTab({ onSwitchTab, showOnboarding = true }: LyricsTabProps
         else ui.setLineSel(null);
       } else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && ids.length) {
         e.preventDefault();
-        const idx = sec.lines.findIndex((l) => l.id === ids[ids.length - 1]);
-        const next = sec.lines[idx + (e.key === "ArrowDown" ? 1 : -1)];
+        const all = songLines();
+        const idx = all.findIndex((x) => x.lineId === ids[ids.length - 1]);
+        const next = all[idx + (e.key === "ArrowDown" ? 1 : -1)];
         if (!next) return;
-        ui.setLineSel({ sectionId: sec.id, ids: e.shiftKey ? [...ids.filter((x) => x !== next.id), next.id] : [next.id] });
+        ui.setLineSel({ sectionId: next.sectionId, ids: e.shiftKey ? [...ids.filter((x) => x !== next.lineId), next.lineId] : [next.lineId] });
       } else if (e.key === "Enter" && ids.length) {
         e.preventDefault();
         ui.setLineSel(null);
         setTimeout(() => document.querySelector<HTMLTextAreaElement>(`[data-lyric-input="${ids[0]}"]`)?.focus(), 0);
       } else if ((e.key === "Backspace" || e.key === "Delete") && ids.length) {
         e.preventDefault();
-        deleteLines(sec.id, ids, "both");
+        deleteLines(ids, "both");
         ui.setLineSel(null);
       } else if (mod && key === "c" && ids.length) {
         e.preventDefault();
-        copyLines(sec.id, ids, "both");
+        copyLines(ids, "both");
       } else if (mod && key === "x" && ids.length) {
         e.preventDefault();
-        cutLines(sec.id, ids, "both");
+        cutLines(ids, "both");
         ui.setLineSel(null);
       } else if (mod && key === "v" && ids.length) {
         e.preventDefault();
-        const order = sec.lines.map((l) => l.id);
-        const last = order.filter((id) => ids.includes(id)).pop()!;
-        const created = pasteLines(sec.id, last);
-        ui.setLineSel(created.length ? { sectionId: sec.id, ids: created } : lineSel);
+        const last = songLines().filter((x) => ids.includes(x.lineId)).pop()!;
+        const created = pasteLines(last.sectionId, last.lineId);
+        ui.setLineSel(created.length ? { sectionId: last.sectionId, ids: created } : lineSel);
       }
     };
     document.addEventListener("keydown", onKey);
@@ -2522,7 +2587,12 @@ export function LyricsTab({ onSwitchTab, showOnboarding = true }: LyricsTabProps
 
   return (
     <>
-    <div className="relative space-y-4 min-h-[calc(100dvh-12rem)]" ref={lyricsRootRef}>
+    <div
+      className="relative space-y-4 min-h-[calc(100dvh-12rem)]"
+      ref={lyricsRootRef}
+      // Room to scroll the last lines above the line-selection panel, so they can be tapped.
+      style={lineSel ? { paddingBottom: "45vh" } : undefined}
+    >
       {sections.map((sec, i) => (
         <div key={sec.id} className="space-y-2">
           <SectionCard
