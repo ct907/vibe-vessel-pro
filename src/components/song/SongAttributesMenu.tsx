@@ -1,19 +1,10 @@
+import { TimeSigPicker } from "@/components/song/TimeSigPicker";
 import { useEffect, useRef, useState } from "react";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -29,7 +20,6 @@ import { playNotes } from "@/lib/music/audio";
 import { useOnboardingStore } from "@/store/onboarding";
 import { AnchoredCoachMark } from "@/components/onboarding/OnboardingCoachMark";
 
-const TIME_SIGS = ["2/4", "3/4", "4/4", "5/4", "6/4", "6/8", "7/8", "9/8", "12/8"];
 
 const fmtOffset = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
@@ -37,17 +27,12 @@ export function SongAttributesMenu() {
   const meta = useSongStore((s) => s.meta);
   const setKey = useSongStore((s) => s.setKey);
   const setBpm = useSongStore((s) => s.setBpm);
-  const setTimeSignature = useSongStore((s) => s.setTimeSignature);
   const transposeSong = useSongStore((s) => s.transposeSong);
   const metronome = useMetronomeStore();
   const isPlaying = usePlaybackStore((s) => s.isPlaying);
   const onboarding = useOnboardingStore();
   const [bpmDraft, setBpmDraft] = useState(String(meta.bpm));
   const [transposeOffset, setTransposeOffset] = useState(0);
-  const [pendingTimeSig, setPendingTimeSig] = useState<{ n: number; d: number } | null>(null);
-  const hasPlacedChords = useSongStore((s) =>
-    s.sections.some((sec) => sec.chords.some((c) => c.progressionPlacement)),
-  );
   const [open, setOpen] = useState(false);
   const [tapBpm, setTapBpm] = useState<number | null>(null);
   const tapTimesRef = useRef<number[]>([]);
@@ -105,29 +90,6 @@ export function SongAttributesMenu() {
 
   return (
     <>
-    <AlertDialog open={pendingTimeSig !== null} onOpenChange={(o) => { if (!o) setPendingTimeSig(null); }}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Change time signature?</AlertDialogTitle>
-          <AlertDialogDescription>
-            Switching to <strong>{pendingTimeSig?.n}/{pendingTimeSig?.d}</strong> re-flows
-            every section's chords into the new bar grid. Chords keep their order but
-            move back to the start of their section, so you'll need to re-position them.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            onClick={() => {
-              if (pendingTimeSig) setTimeSignature(pendingTimeSig.n, pendingTimeSig.d);
-              setPendingTimeSig(null);
-            }}
-          >
-            Change &amp; re-flow
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
     <div className="relative inline-flex justify-center" ref={attrBtnRef}>
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -259,24 +221,7 @@ export function SongAttributesMenu() {
 
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs uppercase tracking-wide text-muted-foreground">Time Signature</span>
-            <Select
-              value={`${meta.beatsPerBar}/${meta.beatUnit}`}
-              onValueChange={(v) => {
-                const [n, d] = v.split("/").map((x) => parseInt(x, 10));
-                if (!Number.isFinite(n) || !Number.isFinite(d)) return;
-                if (hasPlacedChords) setPendingTimeSig({ n, d });
-                else setTimeSignature(n, d);
-              }}
-            >
-              <SelectTrigger className="h-9 w-[110px] font-mono-chord">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {TIME_SIGS.map((ts) => (
-                  <SelectItem key={ts} value={ts} className="font-mono-chord">{ts}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <TimeSigPicker />
           </div>
 
           <div className="flex items-center justify-between gap-2">

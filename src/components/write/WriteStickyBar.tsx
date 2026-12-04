@@ -3,6 +3,7 @@ import { nanoid } from "nanoid";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, Copy, MoveVertical, Pencil, Plus, Scissors, SplitSquareVertical, Trash2, X, ClipboardPaste } from "lucide-react";
 import { copyLines, cutLines, deleteLines, pasteLines } from "@/lib/line-clipboard";
+import { TimeSigPicker } from "@/components/song/TimeSigPicker";
 import { SECTION_COLOR_KEYS } from "@/components/section/SectionColorPicker";
 import { useTakesStore } from "@/store/takes";
 import { useSongStore, type SectionType } from "@/store/song";
@@ -345,6 +346,10 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
                     {t === "pre-chorus" ? "Pre-Chorus" : t}
                   </button>
                 ))}
+              </div>
+              <div className="flex items-center justify-center gap-2">
+                <span className="type-label text-white/80">Time</span>
+                <TimeSigPicker sectionId={active.id} className="btn-sculpt-cream border-0" />
               </div>
               <div className="flex flex-wrap items-center justify-center gap-1.5">
                 {SECTION_COLOR_KEYS.map((c) => (

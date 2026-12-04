@@ -96,6 +96,8 @@ export interface Section {
    * `line.chords` / `pattern.chords` and the projection will refresh.
    */
   chords: SectionChord[];
+  /** This section's own time signature; undefined = the song's. */
+  timeSig?: { beatsPerBar: number; beatUnit: number };
   /** Where each lyric-row chord sits over its line's text (character offset), by chord id. Missing = spread over the words. */
   chordTextPos?: Record<string, number>;
   /** Optional notes/comment for this section. */
@@ -297,7 +299,11 @@ export interface SongState {
   setDescription: (d: string) => void;
   setKey: (root: string, mode: Mode) => void;
   setBpm: (bpm: number) => void;
-  setTimeSignature: (beatsPerBar: number, beatUnit: number) => void;
+  /**
+   * Song-wide, or for one section with `sectionId`. `rescale` stretches chord lengths by the
+   * bar-size ratio so they keep their bar positions; otherwise they keep their beats and bar lines move.
+   */
+  setTimeSignature: (beatsPerBar: number, beatUnit: number, opts?: { sectionId?: string; rescale?: boolean }) => void;
   transposeSong: (semitones: number) => void;
 
   // ---- sections ----
@@ -1671,31 +1677,39 @@ export const useSongStore = create<SongState>((rawSet, get) => {
   }); },
   setBpm: (bpm) => set((s) => ({ meta: { ...s.meta, tempoSet: true, bpm: Math.max(40, Math.min(220, bpm)) } })),
 
-  setTimeSignature: (beatsPerBar, beatUnit) => set((s) => {
-    const bpb = Math.max(1, Math.min(16, Math.round(beatsPerBar)));
-    const bu = [2, 4, 8, 16].includes(beatUnit) ? beatUnit : 4;
-    // Propagate beatsPerBar to every pattern block and wipe mirrors; placement
-    // is re-derived from SSOT below so overflowing chords spill into the next
-    // block or a fresh (cont.) block instead of being silently dropped.
-    const progression = s.progression.map((p) => ({ ...p, beatsPerBar: bpb, chords: [] as PatternChord[] }));
-    const capById = new Map(progression.map((p) => [p.id, p.bars * bpb] as const));
-    const sections = s.sections.map((sec) => ({
-      ...sec,
-      chords: sec.chords.map((sc) => {
-        const pp = sc.progressionPlacement;
-        if (!pp) return sc;
-        const cap = capById.get(pp.patternId) ?? pp.lengthBeats;
-        const len = Math.max(0.5, Math.min(pp.lengthBeats, cap));
-        return { ...sc, progressionPlacement: { patternId: pp.patternId, startBeat: 0, lengthBeats: len } };
-      }),
-    }));
-    const synced = syncMirrorsFromAllSectionChords(sections, progression);
-    return {
-      meta: { ...s.meta, beatsPerBar: bpb, beatUnit: bu },
-      sections: synced.sections,
-      progression: synced.progression,
-    };
-  }),
+  setTimeSignature: (beatsPerBar, beatUnit, opts = {}) => {
+    pushHistory(get);
+    set((s) => {
+      const bpb = Math.max(1, Math.min(16, Math.round(beatsPerBar)));
+      const bu = [2, 4, 8, 16].includes(beatUnit) ? beatUnit : 4;
+      const affected = (sectionId: string) => !opts.sectionId || sectionId === opts.sectionId;
+      const oldBpb = new Map(s.progression.map((p) => [p.id, p.beatsPerBar] as const));
+      // Mirrors are wiped and re-derived from the section chords below.
+      const progression = s.progression.map((p) =>
+        affected(p.sectionId ?? p.id) ? { ...p, beatsPerBar: bpb, chords: [] as PatternChord[] } : p,
+      );
+      const sections = s.sections.map((sec) => {
+        if (!affected(sec.id)) return sec;
+        return {
+          ...sec,
+          timeSig: opts.sectionId && (bpb !== s.meta.beatsPerBar || bu !== s.meta.beatUnit) ? { beatsPerBar: bpb, beatUnit: bu } : undefined,
+          chords: sec.chords.map((sc) => {
+            const pp = sc.progressionPlacement;
+            if (!pp) return sc;
+            const ratio = opts.rescale ? bpb / (oldBpb.get(pp.patternId) ?? bpb) : 1;
+            const len = Math.max(0.5, Math.round(pp.lengthBeats * ratio * 2) / 2);
+            return { ...sc, progressionPlacement: { patternId: pp.patternId, startBeat: 0, lengthBeats: len } };
+          }),
+        };
+      });
+      const synced = syncMirrorsFromAllSectionChords(sections, progression);
+      return {
+        meta: opts.sectionId ? s.meta : { ...s.meta, beatsPerBar: bpb, beatUnit: bu },
+        sections: synced.sections,
+        progression: synced.progression,
+      };
+    });
+  },
 
   transposeSong: (semitones) => { pushHistory(get, true); return set((s) => ({
     meta: { ...s.meta, keyRoot: transposeKey(s.meta.keyRoot, semitones) },
@@ -1714,7 +1728,9 @@ export const useSongStore = create<SongState>((rawSet, get) => {
 
   // ---- sections ----
   addSection: (type = "verse", label, afterId) => {
-    const { section, pattern } = makeSection(type, label);
+    const made = makeSection(type, label);
+    const section = made.section;
+    const pattern = { ...made.pattern, beatsPerBar: get().meta.beatsPerBar };
     set((s) => {
       const at = afterId ? s.sections.findIndex((x) => x.id === afterId) : -1;
       if (at < 0) return { sections: [...s.sections, section], progression: [...s.progression, pattern] };
@@ -1825,7 +1841,7 @@ export const useSongStore = create<SongState>((rawSet, get) => {
             mirrorId: c.mirrorId ? mapId(c.mirrorId) : undefined,
           })),
         }))
-      : [{ id: newId, sectionId: newId, label: newSection.label, bars: 4, beatsPerBar: 4, chords: [] }];
+      : [{ id: newId, sectionId: newId, label: newSection.label, bars: 4, beatsPerBar: get().meta.beatsPerBar, chords: [] }];
 
     set((s) => {
       const sections = [...s.sections];

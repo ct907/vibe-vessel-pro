@@ -1142,6 +1142,11 @@ function SectionCard({
           }}
         >
           <span className="min-w-0 truncate">{displayName}</span>
+          {section.timeSig && (
+            <span className="font-mono-chord shrink-0 text-[11px] normal-case tracking-normal text-[var(--ink-soft)]" title="This section's time signature">
+              {section.timeSig.beatsPerBar}/{section.timeSig.beatUnit}
+            </span>
+          )}
           <ChevronDown
             className={cn("h-3.5 w-3.5 shrink-0 transition-transform", section.collapsed && "-rotate-90")}
           />
