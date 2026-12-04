@@ -51,48 +51,34 @@ describe("contextual chord actions", () => {
     expect(labels).toEqual(["Record voice", "Edit section", "Add section"]);
   });
 
-  it("tapping a chord shows Edit, Move, Select and Delete under it", () => {
+  it("tapping a chord opens the one chord toolbar, with Edit and Spice", () => {
     const [id] = renderWithChords("C");
     expect(screen.queryByRole("toolbar", { name: "Chord actions" })).toBeNull();
+    expect(useUIStore.getState().toolbarExpanded).toBe(false);
     fireEvent.click(chipButton(id));
-    const popup = screen.getByRole("toolbar", { name: "Chord actions" });
-    const labelled = within(popup).getAllByRole("button").map((b) => b.textContent).filter(Boolean);
-    expect(labelled).toEqual([
-      "Edit",
-      "Move",
-      "Select",
-      "Delete",
-    ]);
+    expect(useUIStore.getState().toolbarExpanded).toBe(true);
+    expect(screen.queryByRole("toolbar", { name: "Chord actions" })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Edit/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Spice" })).toBeEnabled();
   });
 
-  it("Move opens the move menu without multi-select", () => {
+  it("Spice asks the active chord's line to open its sheet", () => {
     const [id] = renderWithChords("C");
     fireEvent.click(chipButton(id));
-    fireEvent.click(screen.getByRole("button", { name: "Move" }));
-    expect(useUIStore.getState().toolbarExpanded).toBe(true);
-    expect(useUIStore.getState().multiSelectMode).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Spice" }));
+    expect(useUIStore.getState().spiceLineId).toBeNull();
   });
 
-  it("Select opens the move menu in multi-select with the chord already picked", () => {
+  it("multi-select from the toolbar counts picked chords, and closing leaves multi-select", () => {
     const [first, second] = renderWithChords("C", "G");
     fireEvent.click(chipButton(first));
-    fireEvent.click(screen.getByRole("button", { name: "Select" }));
-
-    expect(useUIStore.getState().toolbarExpanded).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: /multi/i }));
     expect(useUIStore.getState().multiSelectMode).toBe(true);
     expect(screen.getByText("1 selected")).toBeInTheDocument();
-
     fireEvent.click(chipButton(second));
     expect(screen.getByText("2 selected")).toBeInTheDocument();
-  });
 
-  it("closing the move menu leaves multi-select", () => {
-    const [id] = renderWithChords("C");
-    fireEvent.click(chipButton(id));
-    fireEvent.click(screen.getByRole("button", { name: "Select" }));
-    expect(useUIStore.getState().multiSelectMode).toBe(true);
-
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: /^close/i }));
     expect(useUIStore.getState().toolbarExpanded).toBe(false);
     expect(useUIStore.getState().multiSelectMode).toBe(false);
   });

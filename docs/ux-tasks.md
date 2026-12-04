@@ -44,7 +44,7 @@ Check this file before starting UX work. Tick items off and add new decisions he
   becomes a custom section. Keyboard only; mobile uses the toolbar.
 - ✅ **B4 Rename "Add Lyrics Section" → "Add".** It expands into a toolbar with the
   section types, and leaves room for other things later.
-- 🟡 **B5 Floating toolbar: one Add + one Edit.** Step 1 done: bottom bar is Record · Edit · Add; Edit acts on the blue-highlighted section (type, colour, up/down, duplicate, two-tap delete) and does not steal focus from the lyric line. Still in the ⋮ menu: key change, sound, notes toggle, rename custom. Edit for selected lines / a chord comes with C1 and the chord work. Edit shows what it targets by a
+- 🟡 **B5 Floating toolbar: one Add + one Edit.** Step 1 done: bottom bar is Record · Edit · Add; Edit acts on the blue-highlighted section (type, colour, up/down, duplicate, two-tap delete) and does not steal focus from the lyric line. Step 2 done: key change, sound, the notes toggle and naming a custom section (Custom… / Rename…) are in the Edit panel; the section header keeps the Notes toggle only when the section has notes, and the rename pencil is gone. The Chords view's ⋮ menu keeps its own copies until E7 reflows that view. Edit for selected lines / a chord comes with C1 and the chord work. Edit shows what it targets by a
   **blue highlight** on the section / selected lines / chord, not by text. Move the section ⋮ menu items
   (move, change type, duplicate, colour, key change, sound, delete) into the Edit
   side of the toolbar. Trial it and compare with the menu. Toolbar buttons must not
@@ -72,25 +72,23 @@ cards. The user picks which layer is maximized; the other two get partial contro
   (Lyrics = Write; Chords = Arrange chord editor; Record = Arrange timeline, one at a
   time). Still open: landing "Write"/"Record" entry points, partial layers per view
   (E3 to E5), Sort mode and Arrange banner removal.
-- ⬜ **E3 Lyrics view** = today's Write. Notes stay a child of the section and are
+- ✅ **E3 Lyrics view** = today's Write. Notes stay a child of the section and are
   **only visible in this view**. The per-section Chords toggle goes away (chord row
   is always the partial layer). Partial chord controls: add by typing, in-key swap,
   delete, move.
-- ⬜ **E4 Chords view.** Chord row maximized: beat length, drag-resize, JAM, Browse
+- ✅ **E4 Chords view.** Built: it is the existing chord editor (beat length, resize, JAM, progressions, Spice, format, octave/bass, sound, key change) with the saturated header removed, notes removed, and the audio strip added; each block already shows its lyric line as reference. The lyric reference is now dimmed: italic lyric font at 60 % with a thin rule on its left, wrapping in full rather than cut off, and not selectable. Not done: regrouping its toolbar (the E7 button layout, parked). Chord row maximized: beat length, drag-resize, JAM, Browse
   progressions, Spice, Format chords, octave/bass, sound for this section, key
   change, add bar. Lyrics shown dim as reference.
-- ⬜ **E5 Record view.** Multitrack editor (tracks, clips, takes, overdub, section
+- ✅ **E5 Record view.** Takes list (with star, rename, detect chords) moved here from Lyrics view; the ruler now uses the same section timeline as the audio layer. Multitrack editor (tracks, clips, takes, overdub, section
   ruler). Takes list lives here only.
-- ⬜ **E6 Audio layer in Lyrics/Chords.** Audio keeps its timeline position. Each
+- ✅ **E6 Audio layer in Lyrics/Chords.** Recording in any view keeps the take and also lays a copy on the first track (end of existing audio). Each section shows a chip per clip crossing it with start–end timecode; tapping opens Record view (does not yet select that clip). Whole-section granularity (O3). Audio keeps its timeline position. Each
   section card shows the clips that cross it as a layer, with a small start–end
-  timecode label. Tapping it opens Record view on that clip.
-- ⬜ **E8 Latency compensation.** Estimate input latency, manual offset in settings,
-  applied to clip starts and marker taps. New work (none exists).
-- ⬜ **E9 Audio stretch.** Pitch-preserving preview, offline bake on confirm, ±25% cap
-  with a warning, original kept for revert (also after reload). Needs a WASM
-  time-stretch library. New work.
-- ⬜ **E10 Time signature per section**, with the rescale/keep-beats prompt.
-- ⬜ **E7 Cleanup.** One chord toolbar (drop the older floating one), one takes
+  timecode label. Tapping it opens Record view with that clip selected.
+- ✅ **E8 Latency compensation.** Takes recorded over backing in Record view are trimmed by the device's round-trip delay (output + base latency from the audio context, plus the mic's reported latency) and a manual adjustment in Defaults ("Recording delay adjustment", −200 to 500 ms, per device). The per-track nudge stays for one-off fixes. There is no marker-tap feature in the app yet, so nothing to apply it to there.
+- ✅ **E9 Audio stretch.** Built: Stretch button on a selected clip (Record view), speed slider 75–125 % with a warning past ±15 %, pitch-preserving, baked offline on Apply and always from the untouched original, Revert restores it (the original stays in storage, also after reload). The engine (`@soundtouchjs/core`, pure JS) is loaded by dynamic import on first Apply, so it is not in the main bundle. Decision: tried the WASM Signalsmith engine first; its AudioWorklet never became ready in the test browser here, so I could not verify it. Stretch by drag: a selected clip has a stretch grip (↔, bottom right). Dragging it changes the clip's length while keeping its start, snaps the end to beats (Shift skips snapping), stays within ±25 % of the original, shows the speed while you drag, and bakes on release. The trim handles still trim. Fit to bars: the Stretch popover offers "Fit N bars" when a whole number of bars is within the limit.
+- ✅ **E10 Time signature per section**, with the rescale/keep-beats prompt. Set it from the Edit panel's Time row (the song-wide picker stays in Song attributes). A section whose signature differs from the song shows it next to its name. Playback uses each section's beats per bar; the beat unit is still song-wide, so 6/8 in one section of a 4/4 song is counted as six beats rather than two dotted beats.
+- 🟡 **E7 Cleanup.** Done: Sort mode removed (the grip handle replaces it, with edge auto-scroll, in both Lyrics and Chords views), Arrange banner text removed, Tempo block removed from the main menu (the Key·Time·BPM pill has it), Chords view opens straight into the editor (no "Add Chords" card). One chord toolbar in Lyrics view: tapping a chord opens the bottom toolbar, which now has Edit, Duplicate and Spice (the inline action row is gone). The Chords view now works the same way: tapping a chord opens that toolbar, with Edit in it, and the pencil overlay is gone. The menu has an Appearance group (dark mode, pattern, mask, tint); the instrument preset and the Sound panel sit at the top of the Chords view. Still open: reflowing the toolbar's buttons per view (parked by the user until everything else is built), and the Help page still describes the old Sound menu (Help wording parked).
+  Original item: One chord toolbar (drop the older floating one), one takes
   list, remove Sort mode and the Arrange banner, remove BPM controls from the main
   menu, move Sound and background pattern into Menu → Appearance / Chords view.
 - ✅ **O1 resolved — master clock is seconds.** BPM and time signature convert beats
@@ -120,10 +118,10 @@ Spec for E1: `docs/data-model-spec.md` (draft).
 
 ## C. Multi-line selection and moving lines (decided, details in discussion)
 
-- 🟡 **C1 Row selection (Notion-style block selection).** Inside a line, normal text
+- ✅ **C1 Row selection (Notion-style block selection).** Inside a line, normal text
   selection. Esc or dragging past the edge selects whole lines; Shift+↑/↓ extends;
   on mobile long-press then tap more. Lines and chord rows are selected as pairs
-  (line A, chord A, line B, chord B). Built: Esc on a line selects it, Shift+↑/↓ extends, ↑/↓ moves, Enter edits, Delete removes; section menu "Select lines…" shows checkboxes for touch. Selection stays inside one section. Not built: drag past the edge, long-press, selecting across sections.
+  (line A, chord A, line B, chord B). Built: Esc on a line selects it, Shift+↑/↓ extends, ↑/↓ moves, Enter edits, Delete removes; section menu "Select lines…" shows checkboxes for touch. Now also built: dragging a text selection (mouse) out of its line switches to selecting whole lines from there to the line under the pointer; on touch, a long press selects the line, and taps on other lines add or remove them while selecting (no keyboard pops up); selection, Shift+↑/↓, copy, cut, delete, paste and Move all work across sections, in song order. Clicking into a line to type ends the selection. While lines are selected, the page gets extra room at the bottom so the last lines can scroll above the selection panel.
 - ✅ **C2 Typed clipboard.** Cut, copy and paste lyrics only, chords only, or both,
   so chords can be separated from their lines and the reverse. Pasting **both**
   inserts new lines after the target line.
@@ -133,22 +131,19 @@ Spec for E1: `docs/data-model-spec.md` (draft).
 
 ## D. From the report, not yet discussed
 
-- 💬 **D1 Chords aren't tied to words** (chords sit on a fixed grid). Biggest
+- 🟡 **D1 (Lyrics side built; Chords-view beat positions unchanged) Chords aren't tied to words**: two anchors per chord. Chords view = time (beat), authoritative, gap-free unless the user leaves a bar empty. Lyrics view = secondary anchor on a word and character offset, set by when it is sung, and it follows text edits. Reordering in one view no longer reorders the other. Built: each lyric-row chord has a text position (`section.chordTextPos`, a character offset), snapped to word starts. Chips sit over their word, tapping the row picks the nearest word, chords added in a run step along the words, chips drag along the line, the toolbar arrows step word to word, and positions follow text edits. Chords with no stored position spread over the words in order. Not built: finer-than-word (syllable) placement; when chips would crowd, the line's word spacing opens up (up to 24 px); chords stacked on one word still sit side by side. Bulk entry (presets, Nashville numbers) still needs rearranging by hand. Moving a chord past another in Lyrics view reordering Chords view is intended (it is how composers reorder). Original note: (chords sit on a fixed grid). Biggest
   ambiguity in the app. (Report 3.1)
-- ⬜ **D2 Chord chips are 19×28 px.** Enlarge the hit area to ≥44 px. (Report 3.3)
-- ⬜ **D3 Chord picker labels.** "Line" not "Block". Label Octave and Bass. One Add
+- ✅ **D2 Chord chips are 19×28 px.** (touch target now 42×44; tapping beside the chip counts.) Enlarge the hit area to ≥44 px. (Report 3.3)
+- ✅ **D3 Chord picker labels.** "Line" not "Block" everywhere; Bass and Octave labelled; one Add in JAM (the # key); JAM lists the line's existing chords; JAM exits with the same amber Done as Type; Add moves JAM on to the next line.
   button in JAM. Show the line's existing chords in JAM. Same exit button (Done)
   in both modes. Go to the next line after Add. (Report 3.4, 3.5)
-- ⬜ **D4 Spice reachable from Write** (chip action bar and section menu), not only
+- ✅ **D4 Spice reachable from Write** (Spice action on a tapped chord) (chip action bar and section menu), not only
   from Arrange. (Report 4.3)
-- ⬜ **D5 Key vs Transpose wording.** Apply live, no "Save Settings", hint "Moves all
+- ✅ **D5 Key vs Transpose wording.** Apply live, no "Save Settings", hint "Moves all
   chords". (Report 4.4)
-- ⬜ **D6 Arrange leftovers.** "Lyrics tab" wording in the banner. The sticky bar
-  covers the chord cells. (Report 4.5)
-- ⬜ **D7 Small ones.** Label the "ab" rhyme button (2.2). Landing tagline wraps to a
-  stray "." at 390 px. Paste leaves a trailing empty line (2.4). ↑/↓ between lines
-  (2.3).
-- ⬜ **D8 Coach marks** cover the Song Title field when the tutorial is on (1.1).
+- ✅ **D6 Arrange leftovers.** The banner wording is gone with the banner; the Chords view shares the Lyrics view's page padding under the sticky bar.
+- ✅ **D7 Small ones.** "Rhymes" button is labelled; the tagline dots stay with their chips; paste drops the trailing empty line. ↑/↓ already move between lines at the line edge, so that stays.
+- ✅ **D8 Coach marks** drop below their anchor instead of covering the Song Title field.
 
 ## Decisions log
 
@@ -172,3 +167,12 @@ Spec for E1: `docs/data-model-spec.md` (draft).
 | 2026-12-03 | Markers snap to nearest beat with latency compensation; fine nudge for manual sync |
 | 2026-12-03 | Time signature change offers rescale or keep-beats for chords |
 | 2026-12-03 | Chord row visible by default; tutorial opt-in; new song starts with "Start writing…" |
+
+| 2026-12-04 | D1: lyric position is a secondary anchor; the Chords view beat position is the authority |
+| 2026-12-04 | E7: keep the bottom chord toolbar as the one toolbar, driven from Edit; drop the inline action row |
+| 2026-12-04 | E9: stretch engine loads on first use (dynamic import), bakes from the original |
+| 2026-12-04 | E10: a section stores a time signature only when it differs from the song's; changing the song's clears the overrides |
+| 2026-12-04 | B5: the header keeps the Notes toggle only for sections that have notes; naming a custom section lives in Edit (Custom… / Rename…) |
+| 2026-12-04 | E7: instrument preset and Sound panel live at the top of the Chords view; dark mode joins the background settings under Appearance |
+| 2026-12-04 | E9: the stretch grip snaps to beats and keeps the clip's start; the trim handles keep trimming |
+| 2026-12-04 | C1: a line selection can span sections; clicking into a line to type ends it |

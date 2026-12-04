@@ -268,7 +268,7 @@ export function SpiceSheet({ open, onOpenChange, pattern, blockIndex, activeChor
           </button>
           <div className="min-w-0 flex-1">
             <div className="text-[10px] uppercase tracking-[0.18em] font-semibold text-muted-foreground truncate">
-              {sectionLabel} · Block {blockIndex + 1}
+              {sectionLabel} · Line {blockIndex + 1}
             </div>
             <div className="font-display text-lg font-semibold leading-tight">Add Spice</div>
           </div>

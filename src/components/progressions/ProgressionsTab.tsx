@@ -58,7 +58,6 @@ import {
   Lock,
   Unlock,
   Check,
-  NotebookPen,
   SlidersHorizontal,
 } from "lucide-react";
 import { getChordColorClasses } from "@/lib/music/chordColor";
@@ -66,13 +65,14 @@ import { playChord } from "@/lib/music/audio";
 import { ChordSymbol, transposeChord } from "@/lib/music/chords";
 import { computeEffectiveOffsets } from "@/lib/music/keyChange";
 import { cn } from "@/lib/utils";
-import { sectionTintStyle, sectionHeaderStyle, SectionColorPicker, SECTION_COLOR_KEYS } from "@/components/section/SectionColorPicker";
+import { SectionDragHandle } from "@/components/section/SectionDragHandle";
+import { SectionAudioStrip } from "@/components/section/SectionAudioStrip";
+import { sectionTintStyle, SectionColorPicker, SECTION_COLOR_KEYS } from "@/components/section/SectionColorPicker";
 import { KeyChangeSticker } from "@/components/section/KeyChangeSticker";
-import { SectionToggleButton } from "@/components/section/SectionToggleButton";
-import { ChordActionRow } from "@/components/chord/ChordActionRow";
 import { SectionSoundSheet } from "@/components/sound/SectionSoundSheet";
-import { Textarea } from "@/components/ui/textarea";
-import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
+import { SoundPanel } from "@/components/sound/SoundPanel";
+import { useSoundStore, SOUND_PRESETS, type SoundPreset } from "@/store/sound";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
 
 import { useIsMobile, useIsDesktop } from "@/hooks/use-mobile";
@@ -251,8 +251,6 @@ function PatternBlock({
   const isMobile = useIsMobile();
   const multiSelectMode = useUIStore((s) => s.multiSelectMode);
   const setWhyChord = useUIStore((s) => s.setWhyChord);
-  const setChordToolbarOpen = useUIStore((s) => s.setChordToolbarOpen);
-  const setMultiSelectMode = useUIStore((s) => s.setMultiSelectMode);
   const sheetOpen = useUIStore((s) => s.focusedEditorOpen);
   const sheetTarget = useUIStore((s) => s.focusedEditorTarget);
   const multiSelectModeRef = useRef(multiSelectMode);
@@ -267,12 +265,6 @@ function PatternBlock({
     window.addEventListener("keyup", up);
     return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
   }, []);
-
-  // Chords selected in THIS block (derived from the cross-block multiSelected map).
-  const blockSelectedIds = useMemo(
-    () => new Set([...multiSelected.entries()].filter(([, pid]) => pid === pattern.id).map(([cid]) => cid)),
-    [multiSelected, pattern.id],
-  );
 
   // Stable refs so the keyboard handler always reads the freshest values.
   const activeChordIdRef = useRef<string | null>(null);
@@ -390,7 +382,7 @@ function PatternBlock({
     >
       <div className="flex items-center gap-2 mb-3 flex-wrap">
         <span className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold">
-          Block {blockIndex + 1}
+          Line {blockIndex + 1}
         </span>
         <span className="text-xs text-muted-foreground">·</span>
         <Popover>
@@ -513,9 +505,13 @@ function PatternBlock({
       {/* Toolbar moved below the pattern grid (#7). */}
 
       {blockLyricLines.length > 0 && (
-        <div className="mb-1.5 flex flex-col gap-0.5">
+        <div
+          className="mb-2 flex flex-col gap-0.5 border-l-2 pl-2 select-none"
+          style={{ borderColor: "color-mix(in oklch, var(--ink-soft) 25%, transparent)" }}
+          aria-label="Lyrics for this line"
+        >
           {blockLyricLines.map((text, i) => (
-            <span key={i} className="text-[12px] leading-tight text-[var(--ink-soft)] truncate">
+            <span key={i} className="font-display italic text-[15px] leading-snug text-[var(--ink-soft)] opacity-60 break-words">
               {text}
             </span>
           ))}
@@ -841,32 +837,6 @@ function PatternBlock({
           })()}
       </div>
 
-      {(() => {
-        const active = sortedChords.find((c) => c.id === activeChordId);
-        if (!active) return null;
-        return (
-          <ChordActionRow
-            chipSelector={`[data-pattern-chord="${active.id}"]`}
-            onEdit={() => onEditChordOpen(pattern.id, active.id)}
-            onMove={() => setChordToolbarOpen(true)}
-            onSelect={() => {
-              setMultiSelectMode(true);
-              if (!blockSelectedIds.has(active.id)) onToggleMultiSelected(active.id, pattern.id);
-              setChordToolbarOpen(true);
-            }}
-            onDelete={() => {
-              if (blockSelectedIds.size > 1 && blockSelectedIds.has(active.id)) {
-                removePatternChordsBatch(pattern.id, Array.from(blockSelectedIds));
-              } else {
-                removePatternChordsBatch(pattern.id, [active.id]);
-              }
-              onClearMultiSelected();
-              onSetActiveChordId(null);
-            }}
-          />
-        );
-      })()}
-
       <SpiceSheet
         open={spiceOpen}
         onOpenChange={setSpiceOpen}
@@ -896,7 +866,6 @@ interface SectionGroupProps {
   onRequestDeleteBlock: (patternId: string) => void;
   onEditChordOpen: (patternId: string, chordId: string) => void;
   /** When true: hide block counter & delete; show up/down reorder arrows. */
-  sortMode?: boolean;
   onMoveSection?: (id: string, direction: -1 | 1) => void;
   activeChordId: string | null;
   onSetActiveChordId: (id: string | null) => void;
@@ -928,7 +897,6 @@ function SectionGroup({
   onRequestDeleteSection,
   onRequestDeleteBlock,
   onEditChordOpen,
-  sortMode,
   onMoveSection,
   activeChordId,
   onSetActiveChordId,
@@ -953,8 +921,6 @@ function SectionGroup({
   const toggleSectionCollapsed = useSongStore((s) => s.toggleSectionCollapsed);
   const duplicateSection = useSongStore((s) => s.duplicateSection);
   const setSectionColor = useSongStore((s) => s.setSectionColor);
-  const setSectionComment = useSongStore((s) => s.setSectionComment);
-  const setSectionNotesOpen = useSongStore((s) => s.setSectionNotesOpen);
   const replacePatternChords = useSongStore((s) => s.replacePatternChords);
   const section = useSongStore((s) => s.sections.find((sec) => sec.id === sectionId));
   const allSections = useSongStore((s) => s.sections);
@@ -965,8 +931,6 @@ function SectionGroup({
   const [customRenameOpen, setCustomRenameOpen] = useState(false);
   const [pendingKeyChange, setPendingKeyChange] = useState(false);
   const [soundOpen, setSoundOpen] = useState(false);
-  const hasComment = !!(section?.comment && section.comment.trim().length);
-  const notesOpen = section?.notesOpen ?? false;
   const effectiveOffsets = useMemo(() => computeEffectiveOffsets(allSections), [allSections]);
   const effectiveOffset = effectiveOffsets[index] ?? 0;
   const isFirstSection = index === 0;
@@ -1018,34 +982,22 @@ function SectionGroup({
     }
   }
 
-  const notesToggle = (
-    <SectionToggleButton
-      icon={<NotebookPen className="h-3.5 w-3.5" />}
-      label="Notes"
-      pressed={notesOpen}
-      hasContent={hasComment}
-      onClick={() => setSectionNotesOpen(sectionId, !notesOpen)}
-      title="Show or hide notes"
-    />
-  );
-
   return (
     <div
       ref={cardRef}
       data-section-id={sectionId}
       style={{ ...sectionTintStyle(section?.color, theme === "dark" ? 0.175 : 0.35), backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)" }}
-      className={cn("noise-texture-surface rounded-xl px-2 py-4 space-y-3 transition-shadow")}
+      className={cn("noise-texture-surface rounded-xl px-2 py-4 space-y-3 transition-shadow data-[drop-target]:ring-2 data-[drop-target]:ring-[color:var(--primary)]")}
     >
       {/* Section header — Notes sits in its row on desktop, a second row on mobile */}
       <div
         className="px-3 rounded-xl"
-        style={sectionHeaderStyle(section?.color)}
       >
-      <div className="flex items-center gap-2 h-12">
+      <div className="flex items-center gap-1 h-12">
+        <SectionDragHandle sectionId={sectionId} />
         <button
           type="button"
           onClick={() => toggleSectionCollapsed(sectionId)}
-          disabled={sortMode}
           aria-expanded={!collapsed}
           aria-label={collapsed ? "Expand section" : "Collapse section"}
           title={collapsed ? "Expand section" : "Collapse section"}
@@ -1063,11 +1015,16 @@ function SectionGroup({
         >
           <Music2 className="h-3.5 w-3.5 shrink-0" />
           <span className="min-w-0 truncate">{displayName}</span>
+          {section?.timeSig && (
+            <span className="font-mono-chord shrink-0 text-[11px] normal-case tracking-normal text-[var(--ink-soft)]" title="This section's time signature">
+              {section.timeSig.beatsPerBar}/{section.timeSig.beatUnit}
+            </span>
+          )}
           <ChevronDown
             className={cn("h-3.5 w-3.5 shrink-0 transition-transform", collapsed && "-rotate-90")}
           />
         </button>
-        {section?.type === "custom" && !sortMode && (
+        {section?.type === "custom" && (
           <Button
             size="icon"
             variant="ghost"
@@ -1078,7 +1035,7 @@ function SectionGroup({
             <Pencil className="h-3.5 w-3.5" />
           </Button>
         )}
-        {!sortMode && !isFirstSection && (
+        {!isFirstSection && (
           <KeyChangeSticker
             sectionId={sectionId}
             effectiveOffset={effectiveOffset}
@@ -1087,33 +1044,6 @@ function SectionGroup({
             onCancelInitial={() => setPendingKeyChange(false)}
           />
         )}
-        {!sortMode && !isMobile && notesToggle}
-        {sortMode ? (
-          <div className="ml-auto flex items-center gap-1">
-            <Button
-              size="icon"
-              variant="outline"
-              className="h-8 w-8"
-              onClick={() => onMoveSection?.(sectionId, -1)}
-              disabled={index === 0}
-              aria-label="Move section up"
-              title="Move section up"
-            >
-              <ArrowUp className="h-4 w-4" />
-            </Button>
-            <Button
-              size="icon"
-              variant="outline"
-              className="h-8 w-8"
-              onClick={() => onMoveSection?.(sectionId, 1)}
-              disabled={index >= totalSections - 1}
-              aria-label="Move section down"
-              title="Move section down"
-            >
-              <ArrowDown className="h-4 w-4" />
-            </Button>
-          </div>
-        ) : (
           <div className="ml-auto flex items-center gap-2">
             <button
               type="button"
@@ -1252,24 +1182,10 @@ function SectionGroup({
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-        )}
       </div>
-      {!sortMode && isMobile && <div className="flex items-center gap-2 pb-2">{notesToggle}</div>}
       </div>
 
-      {/* Section notes */}
-      <Collapsible open={notesOpen} onOpenChange={(o) => setSectionNotesOpen(sectionId, o)} className="empty:hidden">
-        <CollapsibleContent className="overflow-hidden data-[state=open]:animate-collapsible-down data-[state=closed]:animate-collapsible-up">
-          <div className="mt-2 w-full">
-            <Textarea
-              value={section?.comment ?? ""}
-              onChange={(e) => setSectionComment(sectionId, e.target.value)}
-              placeholder="Notes for this section…"
-              className="min-h-[80px] font-display text-base"
-            />
-          </div>
-        </CollapsibleContent>
-      </Collapsible>
+      <SectionAudioStrip sectionId={sectionId} />
 
       {/* Pattern blocks within this section. Pattern-block reordering is
           intentionally NOT exposed: the lyrics tab's chord row order is
@@ -1465,7 +1381,6 @@ function SectionGroup({
 }
 
 interface ProgressionsTabProps {
-  sortMode?: boolean;
   onSwitchTab?: (t: "lyrics" | "chords" | "progressions" | "recordings" | "voicekey") => void;
   showOnboarding?: boolean;
 }
@@ -1481,7 +1396,10 @@ function ProgressionsDndRegistrar() {
   return null;
 }
 
-export function ProgressionsTab({ sortMode = false, onSwitchTab: _onSwitchTab, showOnboarding = true }: ProgressionsTabProps) {
+export function ProgressionsTab({ onSwitchTab: _onSwitchTab, showOnboarding = true }: ProgressionsTabProps) {
+  const soundPreset = useSoundStore((s) => s.preset);
+  const setSoundPreset = useSoundStore((s) => s.setPreset);
+  const [songSoundOpen, setSongSoundOpen] = useState(false);
   const {
     progression,
     sections,
@@ -2061,7 +1979,7 @@ export function ProgressionsTab({ sortMode = false, onSwitchTab: _onSwitchTab, s
   }, [targetBlockId]);
 
   const handleChordClick = (_patternId: string, chordId: string) => {
-    // Tapping a chord only selects it — the pencil overlay opens the editor.
+    // Tapping a chord selects it and opens the chord toolbar; its Edit opens the editor.
     if (activeChordId === chordId) {
       setActiveChordId(null);
       return;
@@ -2182,17 +2100,27 @@ export function ProgressionsTab({ sortMode = false, onSwitchTab: _onSwitchTab, s
       onClick={(e) => { if (e.target === e.currentTarget) setActiveChordId(null); }}
     >
       <div className="flex items-center gap-2">
-        <p className="text-xs text-muted-foreground flex-1">
-          Each section can hold multiple pattern blocks. Adding a chord here also drops it into the matching section in
-          the Lyrics tab.
-        </p>
+        <Select value={soundPreset} onValueChange={(v) => setSoundPreset(v as SoundPreset)}>
+          <SelectTrigger className="h-9 w-auto min-w-0 max-w-[11rem]" aria-label="Instrument">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {SOUND_PRESETS.map((p) => (
+              <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button size="sm" variant="outline" onClick={() => setSongSoundOpen(true)}>
+          <SlidersHorizontal className="h-4 w-4" />Sound
+        </Button>
+        <SoundPanel open={songSoundOpen} onOpenChange={setSongSoundOpen} />
         <Button
           size="sm"
           variant="outline"
+          className="ml-auto"
           onClick={() => setAllSectionsCollapsed(!allCollapsed)}
           aria-label={allCollapsed ? "Expand all sections" : "Collapse all sections"}
           title={allCollapsed ? "Expand all sections" : "Collapse all sections"}
-          disabled={sortMode}
         >
           {allCollapsed ? <ChevronsUpDown className="h-4 w-4" /> : <ChevronsDownUp className="h-4 w-4" />}
           <span className="hidden sm:inline">{allCollapsed ? "Expand all" : "Collapse all"}</span>
@@ -2219,7 +2147,6 @@ export function ProgressionsTab({ sortMode = false, onSwitchTab: _onSwitchTab, s
           onRequestDeleteBlock={requestDeleteBlock}
           onEditChordOpen={openChordEditor}
           onChordClick={handleChordClick}
-          sortMode={sortMode}
           onMoveSection={handleAnimatedMoveSection}
           activeChordId={activeChordId}
           onSetActiveChordId={setActiveChordId}
@@ -2445,7 +2372,7 @@ export function ProgressionsTab({ sortMode = false, onSwitchTab: _onSwitchTab, s
         return (
           <JamCanvas
             sectionId={sid}
-            targetLabel={`${getSectionDisplayName(sections, sid)}${blockIdx >= 0 ? ` block ${blockIdx + 1}` : ""}`}
+            targetLabel={`${getSectionDisplayName(sections, sid)}${blockIdx >= 0 ? ` line ${blockIdx + 1}` : ""}`}
             onCommit={(chords) => {
               const { addChordToPatternSlot } = useSongStore.getState();
               withHistoryGroup(() =>
@@ -2474,7 +2401,7 @@ export function ProgressionsTab({ sortMode = false, onSwitchTab: _onSwitchTab, s
           const pat = progression.find((p) => p.id === picker.patternId);
           const sid = pat?.sectionId ?? pat?.id ?? "";
           const blockIdx = progression.filter((p) => (p.sectionId ?? p.id) === sid).findIndex((p) => p.id === picker.patternId);
-          return `${getSectionDisplayName(sections, sid)}${blockIdx >= 0 ? ` block ${blockIdx + 1}` : ""}`;
+          return `${getSectionDisplayName(sections, sid)}${blockIdx >= 0 ? ` line ${blockIdx + 1}` : ""}`;
         })()}
         onNudge={(dir) => {
           if (picker?.replaceChordId) useSongStore.getState().movePatternChord(picker.patternId, picker.replaceChordId, dir);
@@ -2532,7 +2459,9 @@ export function ProgressionsTab({ sortMode = false, onSwitchTab: _onSwitchTab, s
       <FloatingChordToolbar
         mode="progression"
         hideTrigger
-        autoExpandOnContext={false}
+        onEditChord={() => {
+          if (activeChordId && toolbarContext.activePatternId) openChordEditor(toolbarContext.activePatternId, activeChordId);
+        }}
         activeChord={toolbarContext.activeChordData}
         selectedCount={multiSelected.size}
         selectedOctaves={toolbarContext.selectedOctaves}

@@ -10,10 +10,10 @@ import { AnchoredCoachMark } from "@/components/onboarding/OnboardingCoachMark";
 import { EmptyTapCard } from "@/components/common/EmptyTapCard";
 import { WriteStickyBar } from "@/components/write/WriteStickyBar";
 import { useIsDesktop } from "@/hooks/use-mobile";
+import { RecordingsStrip } from "@/components/write/RecordingsStrip";
 import { TrackTimeline } from "./TrackTimeline";
 
 interface Props {
-  sortMode: boolean;
   onSwitchTab: (t: TabName) => void;
   showOnboarding: boolean;
 }
@@ -23,7 +23,7 @@ interface Props {
  * timeline (shown once there is audio or Record Voice is pressed; recording
  * lands on the first track) beside a card-gated chord-progression editor.
  */
-export function ArrangeMode({ sortMode, onSwitchTab, showOnboarding }: Props) {
+export function ArrangeMode({ onSwitchTab, showOnboarding }: Props) {
   const tracksEmpty = useRecordingsStore((s) => s.tracks.length === 0);
   const addTrack = useRecordingsStore((s) => s.addTrack);
   const recordToFirstTrack = useRecordingsStore((s) => s.recordToFirstTrack);
@@ -51,7 +51,7 @@ export function ArrangeMode({ sortMode, onSwitchTab, showOnboarding }: Props) {
 
   const view = useUIStore((s) => s.arrangeView);
   const showTrack = view === "track";
-  const showChords = view === "chords" && (!progressionsEmpty || chordsRevealed);
+  const showChords = view === "chords";
 
   const onboarding = useOnboardingStore();
   const canCoach = onboarding.enabled && showOnboarding && onboarding.globalPhase === 2;
@@ -76,13 +76,14 @@ export function ArrangeMode({ sortMode, onSwitchTab, showOnboarding }: Props) {
     <div className="flex flex-col gap-4 md:grid md:grid-cols-5 md:items-start md:gap-6">
       {view === "track" && (
         <div className="md:col-span-3 md:col-start-2 min-w-0" ref={timelineRef}>
+          {hasTakes && <div className="mb-4"><RecordingsStrip /></div>}
           <TrackTimeline />
         </div>
       )}
 
       {view === "chords" && <div className="md:col-span-3 md:col-start-2 min-w-0">
         {showChords ? (
-          <ProgressionsTab sortMode={sortMode} onSwitchTab={onSwitchTab} showOnboarding={showOnboarding} />
+          <ProgressionsTab onSwitchTab={onSwitchTab} showOnboarding={showOnboarding} />
         ) : (
           <EmptyTapCard
             anchorRef={chordsCardRef}

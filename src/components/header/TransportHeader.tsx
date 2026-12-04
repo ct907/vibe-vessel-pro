@@ -22,7 +22,6 @@ import type { DriveFile } from "@/lib/drive/drive";
 import { startRecordingsEngine, stopRecordingsEngine, updateEngineBpm } from "@/lib/audio/recordings-engine";
 import { usePlaybackStore } from "@/store/playback";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import {
   Play,
@@ -62,8 +61,7 @@ import { toast } from "@/hooks/use-toast";
 import { toast as sonnerToast } from "sonner";
 import { Switch } from "@/components/ui/switch";
 import { useTheme } from "@/hooks/use-theme";
-import { SoundPanel } from "@/components/sound/SoundPanel";
-import { useSoundStore, SOUND_PRESETS, type SoundPreset } from "@/store/sound";
+import { useSoundStore } from "@/store/sound";
 import { useAppTintStore } from "@/store/appTint";
 import { useAppBackgroundStore } from "@/store/appBackground";
 import { SectionColorPicker, type SectionColor } from "@/components/section/SectionColorPicker";
@@ -303,8 +301,6 @@ export function TransportHeader({ isPlaying, setIsPlaying, tab, setTab, onTabSel
   } = useSongStore();
   const setPlayingStore = usePlaybackStore((s) => s.setIsPlaying);
   const setCurrent = usePlaybackStore((s) => s.setCurrent);
-  const preset = useSoundStore((s) => s.preset);
-  const setPreset = useSoundStore((s) => s.setPreset);
   const recUndo = useRecordingsStore((s) => s.undo);
   const recRedo = useRecordingsStore((s) => s.redo);
   const recCanUndo = useRecordingsStore((s) => s.canUndo);
@@ -331,7 +327,6 @@ export function TransportHeader({ isPlaying, setIsPlaying, tab, setTab, onTabSel
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const { theme, toggleTheme } = useTheme();
-  const [soundOpen, setSoundOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [confirmNewSong, setConfirmNewSong] = useState(false);
   const currentName = confirmNewSong && currentSongHasContent() ? songDisplayName(useSongStore.getState().toJSON()) : null;
@@ -345,9 +340,6 @@ export function TransportHeader({ isPlaying, setIsPlaying, tab, setTab, onTabSel
   const stopRequestedRef = useRef(false);
   const playMetaRef = useRef<ChordRef[]>([]);
   const loopBeatsRef = useRef<number | null>(null);
-  const tapTimesRef = useRef<number[]>([]);
-  const tapResetRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [tapBpm, setTapBpm] = useState<number | null>(null);
 
   // Keep the sticky header pinned to the visible viewport top when the on-screen
   // keyboard opens. The viewport meta uses `interactive-widget=resizes-visual`,
@@ -550,29 +542,6 @@ export function TransportHeader({ isPlaying, setIsPlaying, tab, setTab, onTabSel
     usePlaybackStore.getState().setStartFromChord(null, null);
   };
   togglePlaybackRef.current = () => (isPlaying ? handleStop() : void handlePlay());
-
-  const handleTap = () => {
-    if (tapResetRef.current) clearTimeout(tapResetRef.current);
-    const now = performance.now();
-    const times = tapTimesRef.current;
-    if (times.length > 0 && now - times[times.length - 1] > 3000) {
-      tapTimesRef.current = [];
-    }
-    tapTimesRef.current.push(now);
-    if (tapTimesRef.current.length > 8) tapTimesRef.current.shift();
-    if (tapTimesRef.current.length >= 2) {
-      const intervals: number[] = [];
-      for (let i = 1; i < tapTimesRef.current.length; i++) {
-        intervals.push(tapTimesRef.current[i] - tapTimesRef.current[i - 1]);
-      }
-      const avg = intervals.reduce((a, b) => a + b) / intervals.length;
-      setTapBpm(Math.max(40, Math.min(220, Math.round(60000 / avg))));
-    }
-    tapResetRef.current = setTimeout(() => {
-      tapTimesRef.current = [];
-      setTapBpm(null);
-    }, 3000);
-  };
 
   useEffect(() => {
     const onReq = () => { handlePlay(); };
@@ -1050,13 +1019,13 @@ export function TransportHeader({ isPlaying, setIsPlaying, tab, setTab, onTabSel
                   >
                     <RotateCcw className="h-4 w-4" /> Defaults
                   </Link>
-                  <div className="flex items-center justify-between rounded-md border border-border bg-background px-3 h-9">
-                    <div className="flex items-center gap-2 text-sm font-medium">
-                      {theme === "dark" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-                      Dark mode
-                    </div>
-                    <Switch checked={theme === "dark"} onCheckedChange={toggleTheme} aria-label="Toggle dark mode" />
-                  </div>
+                  <Button
+                    variant="outline"
+                    className="justify-start border border-border"
+                    onClick={() => { guardedSetTab("chords"); setNavOpen(false); }}
+                  >
+                    <Compass className="h-4 w-4" /> Explore Chords
+                  </Button>
                   {suppressCrossTabDeleteWarning && (
                     <Button
                       variant="outline"
@@ -1084,81 +1053,16 @@ export function TransportHeader({ isPlaying, setIsPlaying, tab, setTab, onTabSel
                 </div>
               </div>
 
-              {/* Tempo */}
               <div className="mt-6">
-                <h3 className="uppercase tracking-wide text-[var(--paper-card)] mb-2 font-light font-mono text-sm">Tempo</h3>
+                <h3 className="uppercase tracking-wide text-[var(--paper-card)] mb-2 font-light font-mono text-sm">Appearance</h3>
                 <div className="rounded-md border border-border p-3 flex flex-col gap-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-medium" style={{ color: "var(--paper-card)" }}>Current BPM</span>
-                    <span className="font-mono-chord text-2xl font-bold" style={{ color: "var(--paper-card)" }}>{meta.bpm}</span>
+                  <div className="flex items-center justify-between rounded-md border border-border bg-background px-3 h-9">
+                    <div className="flex items-center gap-2 text-sm font-medium">
+                      {theme === "dark" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+                      Dark mode
+                    </div>
+                    <Switch checked={theme === "dark"} onCheckedChange={toggleTheme} aria-label="Toggle dark mode" />
                   </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setBpm(meta.bpm - 1)}
-                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-background text-base font-bold text-ink"
-                      aria-label="Decrease BPM"
-                    >−</button>
-                    <button
-                      type="button"
-                      onClick={handleTap}
-                      className="flex-1 inline-flex items-center justify-center h-9 rounded-md border border-border bg-background text-sm font-bold text-ink"
-                      aria-label="Tap tempo"
-                    >
-                      {tapBpm != null ? `${tapBpm} BPM — tap` : "Tap Tempo"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setBpm(meta.bpm + 1)}
-                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-background text-base font-bold text-ink"
-                      aria-label="Increase BPM"
-                    >+</button>
-                  </div>
-                  {tapBpm != null && tapBpm !== meta.bpm && (
-                    <button
-                      type="button"
-                      onClick={() => { setBpm(tapBpm); setTapBpm(null); tapTimesRef.current = []; if (tapResetRef.current) clearTimeout(tapResetRef.current); }}
-                      className="btn-sculpt-amber inline-flex items-center justify-center h-9 rounded-lg text-sm font-bold"
-                    >
-                      Set {tapBpm} BPM
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Sound Settings */}
-              <div className="mt-6 flex flex-col gap-2">
-                <h3 className="uppercase tracking-wide text-[var(--paper-card)] mb-2 font-light font-mono text-sm">Sound Settings</h3>
-                <Select value={preset} onValueChange={(v) => setPreset(v as SoundPreset)}>
-                  <SelectTrigger className="h-9 w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {SOUND_PRESETS.map((p) => (
-                      <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Button
-                  variant="outline"
-                  className="justify-start border border-border"
-                  onClick={() => { setSoundOpen(true); setNavOpen(false); }}
-                >
-                  <Music2 className="h-4 w-4" /> Sound
-                </Button>
-                <Button
-                  variant="outline"
-                  className="justify-start border border-border"
-                  onClick={() => { guardedSetTab("chords"); setNavOpen(false); }}
-                >
-                  <Compass className="h-4 w-4" /> Explore Chords
-                </Button>
-              </div>
-
-              {/* Background Customization */}
-              <div className="mt-6">
-                <h3 className="uppercase tracking-wide text-[var(--paper-card)] mb-2 font-light font-mono text-sm">Background Customization</h3>
-                <div className="rounded-md border border-border p-3 flex flex-col gap-3">
                   <div className="flex items-center justify-between rounded-md border border-border bg-background px-3 py-2">
                     <PatternPicker value={appBg.pattern} onChange={appBg.setPattern} />
                   </div>
@@ -1266,19 +1170,18 @@ export function TransportHeader({ isPlaying, setIsPlaying, tab, setTab, onTabSel
       </div>
     </div>
     </div>
-    <SoundPanel open={soundOpen} onOpenChange={setSoundOpen} />
     <ExportLyricsSheet open={exportOpen} onOpenChange={setExportOpen} />
 
     {/* Shared feature tour — runs once after the first branch's content steps,
-        pointing at the menu where Sound, Voice Key and export/Drive all live. */}
+        pointing at Sound in the Chords view, then the menu for Voice Key and export/Drive. */}
     {onboarding.enabled && onboarding.globalPhase === 2 && onboarding.featureStep > 0 && location.pathname !== "/" && (
       <>
         {onboarding.featureStep === 1 && onboarding.dismissedKey !== "feature-1" && (
           <AnchoredCoachMark
-            anchorRef={menuBtnRef}
+            anchorRef={tabsBarRef}
             gap={12}
             step="10/13"
-            message="Open the menu to shape your instrument in the Sound panel."
+            message="Shape your instrument with Sound, at the top of the Chords view."
             arrowSide="top"
             actionLabel="Next"
             onAction={() => onboarding.setFeatureStep(2)}

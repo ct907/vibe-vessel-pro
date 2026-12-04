@@ -3,7 +3,7 @@ import type { ReactNode, RefObject } from "react";
 import { createPortal } from "react-dom";
 import { nanoid } from "nanoid";
 import { toast } from "sonner";
-import { Delete, Play, Plus, Square, Trash2, Volume2, X } from "lucide-react";
+import { Delete, Play, Square, Trash2, Volume2 } from "lucide-react";
 import { ChordSymbol, MODE_LABEL, chordToMidi, midiToNoteName, nashvilleLadder, rootToPc, transposeChord } from "@/lib/music/chords";
 import type { Mode } from "@/lib/music/chords";
 import { effectiveKeyAt } from "@/lib/music/keyChange";
@@ -52,6 +52,8 @@ interface Props {
   headerRef?: RefObject<HTMLDivElement | null>;
   /** The row or block being edited, scrolled clear of the keypad when it docks under the song. */
   targetSelector?: string;
+  /** Chords already on the target line, shown read-only above the capture. */
+  existing?: string[];
 }
 
 type Modifier = "accidental" | "ext" | "type";
@@ -66,7 +68,7 @@ const STANDALONE_KEY = { root: "C", mode: "maj" as Mode, offset: 0 };
  * 8 / 9 / 0 reshape the highlighted one, and # drops the whole capture into
  * the chord row the user tapped. Lives beside the Type tab (ChordInputTabs).
  */
-export function JamCanvas({ sectionId, targetLabel, onCommit, onClose, headerRef, targetSelector }: Props) {
+export function JamCanvas({ sectionId, targetLabel, onCommit, onClose, headerRef, targetSelector, existing }: Props) {
   const sections = useSongStore((s) => s.sections);
   const meta = useSongStore((s) => s.meta);
   const chordLength = useDefaultsStore((s) => s.defaultChordLengthBeats);
@@ -379,9 +381,9 @@ export function JamCanvas({ sectionId, targetLabel, onCommit, onClose, headerRef
           type="button"
           aria-label="Close"
           onClick={requestClose}
-          className="btn-sculpt-cream inline-flex h-8 w-8 items-center justify-center rounded-lg shrink-0"
+          className="btn-sculpt-amber inline-flex items-center justify-center rounded-lg h-8 px-4 text-sm font-semibold shrink-0"
         >
-          <X className="h-4 w-4" />
+          Done
         </button>
       </div>
 
@@ -397,6 +399,11 @@ export function JamCanvas({ sectionId, targetLabel, onCommit, onClose, headerRef
             </div>
 
             <div className="relative flex flex-1 min-h-0 flex-col">
+            {!!existing?.length && (
+              <p className="shrink-0 truncate px-3 pt-2 text-[11px] uppercase" aria-label="Already on this line">
+                On the line: <span className="normal-case">{existing.join("  ")}</span>
+              </p>
+            )}
             <div
               ref={stripRef}
               role="listbox"
@@ -535,18 +542,10 @@ export function JamCanvas({ sectionId, targetLabel, onCommit, onClose, headerRef
           </div>
         </div>
 
-        <div className="grid grid-cols-4 gap-2 shrink-0" role="group" aria-label="Jam controls">
+        <div className="grid grid-cols-3 gap-2 shrink-0" role="group" aria-label="Jam controls">
           <FnKey tone="btn-sculpt-cream" icon={<Play className="h-4 w-4" />} label="Play" ariaLabel="Play capture" disabled={chordCount === 0} onPress={() => void play()} />
           <FnKey tone="btn-sculpt-tone tone-stop" icon={<Square className="h-4 w-4" />} label="Stop" ariaLabel="Stop" disabled={!playing} onPress={stopPlaying} />
           <FnKey tone="btn-sculpt-tone tone-clear" icon={<Trash2 className="h-4 w-4" />} label="Clear" ariaLabel="Clear all chords" disabled={items.length === 0} onPress={clearAll} />
-          <FnKey
-            tone="btn-sculpt-tone tone-add"
-            icon={<Plus className="h-4 w-4" />}
-            label={chordCount ? `Add ${chordCount}` : "Add"}
-            ariaLabel={`Add ${chordCount} chords${sectionId ? " to the row" : " to a new song"}`}
-            disabled={chordCount === 0}
-            onPress={commit}
-          />
         </div>
 
         <div className="grid grid-cols-3 gap-2 shrink-0" role="group" aria-label="Nashville keypad">
@@ -573,7 +572,7 @@ export function JamCanvas({ sectionId, targetLabel, onCommit, onClose, headerRef
           <Key
             glyph="#"
             label={chordCount ? `Add ${chordCount}` : "Add"}
-            ariaLabel={`#, add ${chordCount} chords`}
+            ariaLabel={`Add ${chordCount} chords${sectionId ? " to the row" : " to a new song"}`}
             disabled={chordCount === 0}
             special
             onPress={commit}

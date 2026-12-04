@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { ArrowLeftRight, ChevronRight, Plus } from "lucide-react";
 import { PresetList } from "@/components/progressions/PresetList";
 import { SlashBassPicker } from "@/components/chord/ChordPickerSheet";
+import { stepWordStart } from "@/lib/lyric-anchor";
 import { ChordInputTabs } from "@/components/chord/ChordInputTabs";
 
 interface LyricsModeProps {
@@ -24,6 +25,8 @@ interface LyricsModeProps {
   sectionId: string;
   lineId: string;
   initialSlot: number;
+  /** Character position in the line's text where the first new chord goes. */
+  initialTextPos?: number;
   initialAnchorId?: string;
   onClose: () => void;
   headerRef?: RefObject<HTMLDivElement | null>;
@@ -109,6 +112,17 @@ export function FocusedChordEditor(props: Props) {
     : undefined;
 
   const [slot, setSlot] = useState(lyricsInitialSlot);
+  const textPosRef = useRef<number | undefined>(!isProgression && !isProgressionAdd ? (props as LyricsModeProps).initialTextPos : undefined);
+  const placeAtText = (chord: ChordSymbol, at: number) => {
+    const placed = placeChordInSlot(props.sectionId, lyricsLineId, at, chord);
+    const pos = textPosRef.current;
+    if (placed && pos != null) {
+      useSongStore.getState().setChordTextPos(props.sectionId, lyricsLineId, placed.id, pos);
+      const text = useSongStore.getState().sections.find((x) => x.id === props.sectionId)?.lines.find((l) => l.id === lyricsLineId)?.text ?? "";
+      textPosRef.current = stepWordStart(text, pos, 1) ?? pos;
+    }
+    return placed;
+  };
   const [anchorId, setAnchorId] = useState<string | undefined>(lyricsInitialAnchorId);
   const [query, setQuery] = useState("");
   const [octave, setOctave] = useState(3);
@@ -326,7 +340,7 @@ export function FocusedChordEditor(props: Props) {
     // Insert in forward order; insertSectionChordAtSlot keeps SSOT sorted by slot.
     let cur = slot;
     for (const chord of chords) {
-      placeChordInSlot(props.sectionId, lyricsLineId, cur, { ...toStorage(chord), octave });
+      placeAtText({ ...toStorage(chord), octave }, cur);
       cur = Math.min(CHORD_ROW_SLOTS - 1, cur + chordSlotWidth(chord.display) + 1);
     }
     // A bulk entry (several Nashville numbers / a preset at once) can pile more
@@ -367,7 +381,7 @@ export function FocusedChordEditor(props: Props) {
     }
 
     const requestedSlot = slot;
-    const placed = placeChordInSlot(props.sectionId, lyricsLineId, requestedSlot, chordWithOctave);
+    const placed = placeAtText(chordWithOctave, requestedSlot);
     const placedSlot = placed?.slotIndex ?? requestedSlot;
     const w = chordSlotWidth(chord.display);
     const next = Math.min(CHORD_ROW_SLOTS - 1, placedSlot + w + 1);
@@ -408,7 +422,7 @@ export function FocusedChordEditor(props: Props) {
     if (!line) return;
     let cur = slot;
     for (const chord of chords) {
-      placeChordInSlot(props.sectionId, lyricsLineId, cur, { ...toStorage(chord), octave });
+      placeAtText({ ...toStorage(chord), octave }, cur);
       cur = Math.min(CHORD_ROW_SLOTS - 1, cur + chordSlotWidth(chord.display) + 1);
     }
     // A bulk entry (several Nashville numbers / a preset at once) can pile more
@@ -439,7 +453,7 @@ export function FocusedChordEditor(props: Props) {
     : section
     ? section.lines.findIndex((l) => l.id === lyricsLineId)
     : -1;
-  const headerEyebrow = `${sectionLabel}${blockIdx >= 0 ? ` block ${blockIdx + 1}` : ""}`;
+  const headerEyebrow = `${sectionLabel}${blockIdx >= 0 ? ` line ${blockIdx + 1}` : ""}`;
 
   const stepBtnStyle: CSSProperties = {
     padding: "10px 10px",
@@ -651,13 +665,19 @@ export function FocusedChordEditor(props: Props) {
         />
         {showControls && (
           <>
-            <SlashBassPicker query={query} onChange={setQuery} />
-            <div className="flex items-center gap-0.5 shrink-0" onMouseDown={(e) => e.preventDefault()}>
+            <div className="flex shrink-0 flex-col items-center gap-0.5">
+              <span className="text-[9px] font-bold uppercase tracking-wide text-[var(--ink-soft)]">Bass</span>
+              <SlashBassPicker query={query} onChange={setQuery} />
+            </div>
+            <div className="flex shrink-0 flex-col items-center gap-0.5" onMouseDown={(e) => e.preventDefault()}>
+              <span className="text-[9px] font-bold uppercase tracking-wide text-[var(--ink-soft)]">Octave</span>
+              <div className="flex items-center gap-0.5">
               <button type="button" onClick={() => setOctave((o) => Math.max(1, o - 1))} aria-label="Decrease octave" style={stepBtnStyle}>−</button>
               <span style={{ minWidth: 24, textAlign: "center", fontFamily: "'JetBrains Mono', monospace", fontWeight: 700, fontSize: 15, color: "var(--ink)" }}>
                 {octave}
               </span>
               <button type="button" onClick={() => setOctave((o) => Math.min(7, o + 1))} aria-label="Increase octave" style={stepBtnStyle}>+</button>
+              </div>
             </div>
           </>
         )}

@@ -72,43 +72,6 @@ const Index = () => {
     if (ob.enabled && ob.globalPhase === 0) ob.setGlobalPhase(1);
   };
 
-  // Sort mode applies to the chord-over-lyric sheet (Write) and the pattern
-  // blocks (Arrange/Chords). Tracks prior collapsed states for restore.
-  const sortContext: "lyrics" | "progressions" | null =
-    mode === "write" ? "lyrics" : "progressions";
-  const [sortMode, setSortMode] = useState<null | "lyrics" | "progressions">(null);
-  const [priorCollapsed, setPriorCollapsed] = useState<Record<string, boolean>>({});
-
-  const enterSortMode = (which: "lyrics" | "progressions") => {
-    const snap: Record<string, boolean> = {};
-    sections.forEach((s) => {
-      snap[s.id] = !!s.collapsed;
-    });
-    setPriorCollapsed(snap);
-    setSortMode(which);
-    setAllSectionsCollapsed(true);
-  };
-  const exitSortMode = () => {
-    sections.forEach((s) => {
-      const prev = priorCollapsed[s.id];
-      if (prev === undefined) return;
-      if (!!s.collapsed !== prev) updateSection(s.id, { collapsed: prev });
-    });
-    setSortMode(null);
-    setPriorCollapsed({});
-  };
-  const toggleSortMode = () => {
-    if (!sortContext) return;
-    if (sortMode === sortContext) exitSortMode();
-    else enterSortMode(sortContext);
-  };
-
-  // Auto-exit sort mode if the user switches surface.
-  useEffect(() => {
-    if (sortMode && sortMode !== sortContext) exitSortMode();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode]);
-
   const onBeforeDragStart = () => {
     beginInteraction();
   };
@@ -196,20 +159,17 @@ const Index = () => {
               {showTitleHeader && (
                 <SongTitleHeader
                   activeTab={activeTab}
-                  sortMode={sortMode}
-                  onToggleSort={toggleSortMode}
                 />
               )}
 
               {showTabContent && (
                 mode === "write" ? (
                   <div className="mt-4">
-                    <WriteMode sortMode={sortMode === "lyrics"} onSwitchTab={setTab} showOnboarding={inEditor} />
+                    <WriteMode onSwitchTab={setTab} showOnboarding={inEditor} />
                   </div>
                 ) : (
                   <div className="mt-4">
                     <ArrangeMode
-                      sortMode={sortMode === "progressions"}
                       onSwitchTab={setTab}
                       showOnboarding={inEditor}
                     />

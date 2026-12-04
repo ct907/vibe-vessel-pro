@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { nanoid } from "nanoid";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, Copy, MoveVertical, Pencil, Plus, Scissors, SplitSquareVertical, Trash2, X, ClipboardPaste } from "lucide-react";
-import { copyLines, cutLines, deleteLines, pasteLines } from "@/lib/line-clipboard";
+import { ArrowDown, ArrowUp, Copy, MoveVertical, Pencil, Plus, Scissors, SplitSquareVertical, Trash2, X, ClipboardPaste, KeyRound, SlidersHorizontal, NotebookPen, Type } from "lucide-react";
+import { copyLines, cutLines, deleteLines, pasteLines, songLines } from "@/lib/line-clipboard";
+import { TimeSigPicker } from "@/components/song/TimeSigPicker";
 import { SECTION_COLOR_KEYS } from "@/components/section/SectionColorPicker";
 import { useTakesStore } from "@/store/takes";
 import { useSongStore, type SectionType } from "@/store/song";
 import { useUIStore } from "@/store/ui";
-import { useRecordingsStore } from "@/store/recordings";
+import { addTakeCopyAsClip, clipEndSec, useRecordingsStore } from "@/store/recordings";
 import { startRecording, type RecorderHandle } from "@/lib/audio/recorder";
 import { ensureTempo } from "@/components/common/TempoGateDialog";
 import { putAudioBlob } from "@/lib/audio/blob-store";
@@ -80,7 +81,7 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
   const activeLineId = useUIStore((s) => s.activeLineId);
   const splitIndex = active && activeLineId ? active.lines.findIndex((l) => l.id === activeLineId) : -1;
   const selSection = lineSel ? sections.find((x) => x.id === lineSel.sectionId) : undefined;
-  const lastSelected = selSection && lineSel ? selSection.lines.filter((l) => lineSel.ids.includes(l.id)).pop() : undefined;
+  const lastSelected = lineSel?.ids.length ? songLines().filter((x) => lineSel.ids.includes(x.lineId)).pop() : undefined;
   const keepFocus = (e: React.SyntheticEvent) => e.preventDefault();
 
   // Pin the bar to the top of the on-screen keyboard instead of the layout
@@ -161,7 +162,17 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
       if (onRecordComplete) {
         onRecordComplete(blobId, durationSec, mime);
       } else {
-        addTake({ blobId, durationSec, mime });
+        // Keep the take (star, rename, detect chords) and also lay a copy on the song's
+        // timeline, so the audio shows up on the sections it crosses.
+        const takeId = addTake({ blobId, durationSec, mime });
+        const rec = useRecordingsStore.getState();
+        const trackId = rec.tracks[0]?.id ?? rec.addTrack();
+        const take = useTakesStore.getState().takes.find((t) => t.id === takeId);
+        if (trackId && take) {
+          const track = useRecordingsStore.getState().tracks.find((t) => t.id === trackId);
+          const startSec = track ? track.clips.reduce((m, c) => Math.max(m, clipEndSec(c)), 0) : 0;
+          void addTakeCopyAsClip(trackId, take, startSec);
+        }
       }
     } catch {
       toast.error("Couldn't save that recording", {
@@ -256,7 +267,7 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
                   {lineSel.ids.length === 0 ? "Tick the lines you want" : `${lineSel.ids.length} ${lineSel.ids.length === 1 ? "line" : "lines"} selected`}
                 </span>
                 <div className="flex items-center gap-2">
-                  <button type="button" onClick={() => useUIStore.getState().setLineSel({ sectionId: selSection.id, ids: selSection.lines.map((l) => l.id) })} className="type-label font-semibold text-white/80 underline">
+                  <button type="button" onClick={() => useUIStore.getState().setLineSel({ sectionId: selSection.id, ids: [...new Set([...lineSel.ids, ...selSection.lines.filter((l) => !l._isChordOverflow).map((l) => l.id)])] })} className="type-label font-semibold text-white/80 underline">
                     Select all
                   </button>
                   <button type="button" aria-label="Done selecting" onClick={() => useUIStore.getState().setLineSel(null)} className="btn-sculpt-cream inline-flex h-8 items-center rounded-lg px-3 type-label font-semibold">
@@ -275,8 +286,8 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
                           type="button"
                           aria-label={`${verb} ${m}`}
                           onClick={() => {
-                            if (verb === "Copy") copyLines(selSection.id, lineSel.ids, m);
-                            else cutLines(selSection.id, lineSel.ids, m);
+                            if (verb === "Copy") copyLines(lineSel.ids, m);
+                            else cutLines(lineSel.ids, m);
                           }}
                           className="btn-sculpt-cream inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg type-label font-semibold capitalize"
                         >
@@ -292,8 +303,8 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
                       aria-label="Paste"
                       disabled={!lineClip || !lastSelected}
                       onClick={() => {
-                        const created = lastSelected ? pasteLines(selSection.id, lastSelected.id) : [];
-                        if (created.length) useUIStore.getState().setLineSel({ sectionId: selSection.id, ids: created });
+                        const created = lastSelected ? pasteLines(lastSelected.sectionId, lastSelected.lineId) : [];
+                        if (created.length && lastSelected) useUIStore.getState().setLineSel({ sectionId: lastSelected.sectionId, ids: created });
                       }}
                       className="btn-sculpt-cream inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg type-label font-semibold disabled:opacity-40"
                     >
@@ -305,7 +316,7 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
                     <button
                       type="button"
                       aria-label="Delete lines"
-                      onClick={() => { deleteLines(selSection.id, lineSel.ids, "both"); useUIStore.getState().setLineSel(null); }}
+                      onClick={() => { deleteLines(lineSel.ids, "both"); useUIStore.getState().setLineSel(null); }}
                       className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg bg-destructive type-label font-semibold text-[var(--destructive-foreground)]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />Delete
@@ -335,6 +346,41 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
                     {t === "pre-chorus" ? "Pre-Chorus" : t}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => { setEditOpen(false); useUIStore.getState().setSectionRequest({ sectionId: active.id, kind: "rename" }); }}
+                  aria-pressed={active.type === "custom"}
+                  className={"inline-flex items-center gap-1 rounded-lg px-3 h-9 type-label font-semibold " + (active.type === "custom" ? "btn-sculpt-amber" : "btn-sculpt-cream")}
+                >
+                  <Type className="h-4 w-4" />{active.type === "custom" ? "Rename…" : "Custom…"}
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <TimeSigPicker sectionId={active.id} className="btn-sculpt-cream border-0 w-[88px]" />
+                <button
+                  type="button"
+                  disabled={activeIndex <= 0}
+                  title={activeIndex <= 0 ? "Key changes start from the second section" : undefined}
+                  onClick={() => { setEditOpen(false); useUIStore.getState().setSectionRequest({ sectionId: active.id, kind: "keyChange" }); }}
+                  className="btn-sculpt-cream inline-flex h-9 items-center gap-1 rounded-lg px-3 type-label font-semibold disabled:opacity-40"
+                >
+                  <KeyRound className="h-4 w-4" />Key change
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setEditOpen(false); useUIStore.getState().setSectionRequest({ sectionId: active.id, kind: "sound" }); }}
+                  className="btn-sculpt-cream inline-flex h-9 items-center gap-1 rounded-lg px-3 type-label font-semibold"
+                >
+                  <SlidersHorizontal className="h-4 w-4" />Sound
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={!!active.notesOpen}
+                  onClick={() => useSongStore.getState().setSectionNotesOpen(active.id, !active.notesOpen)}
+                  className={"inline-flex h-9 items-center gap-1 rounded-lg px-3 type-label font-semibold " + (active.notesOpen ? "btn-sculpt-amber" : "btn-sculpt-cream")}
+                >
+                  <NotebookPen className="h-4 w-4" />Notes
+                </button>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-1.5">
                 {SECTION_COLOR_KEYS.map((c) => (

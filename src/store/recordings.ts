@@ -18,6 +18,8 @@ export interface RecClip {
   /** When set and larger than the clip body, the clip repeats back-to-back to
    *  fill this many seconds on the timeline (BandLab-style loop). */
   loopSec?: number;
+  /** Set once the clip's audio has been time-stretched: the untouched original and the cumulative rate (>1 = faster). */
+  stretch?: { originalBlobId: RecBlobId; rate: number };
 }
 
 export interface RecTrack {
@@ -162,6 +164,9 @@ interface RecordingsState {
   setClipStart: (id: RecTrackId, blobId: RecBlobId, startSec: number) => void;
   /** Set the looped fill length. Pass undefined / a value <= body to disable looping. */
   setClipLoop: (id: RecTrackId, blobId: RecBlobId, loopSec: number | undefined) => void;
+  /** Swaps in time-stretched audio. `rate` is relative to the clip's current audio; passing null `toBlobId` info reverts via `revertClipStretch`. */
+  applyClipStretch: (id: RecTrackId, blobId: RecBlobId, newBlobId: RecBlobId, rate: number) => void;
+  revertClipStretch: (id: RecTrackId, blobId: RecBlobId) => RecBlobId | null;
   /** Split a clip at splitSec into two clips. The right half uses newBlobId
    *  (a copy of the same audio bytes), so each half is independently editable.
    *  Single undo step; no-op if splitSec is not inside the clip body. */
@@ -310,6 +315,58 @@ export const useRecordingsStore = create<RecordingsState>((set, get) => ({
         };
       }),
     })),
+
+  applyClipStretch: (id, blobId, newBlobId, rate) =>
+    set((s) => ({
+      tracks: s.tracks.map((t) =>
+        t.id !== id
+          ? t
+          : {
+              ...t,
+              clips: t.clips.map((c) =>
+                c.blobId !== blobId
+                  ? c
+                  : {
+                      ...c,
+                      blobId: newBlobId,
+                      durationSec: c.durationSec / rate,
+                      trimStartSec: c.trimStartSec / rate,
+                      trimEndSec: c.trimEndSec / rate,
+                      loopSec: c.loopSec === undefined ? undefined : c.loopSec / rate,
+                      stretch: { originalBlobId: c.stretch?.originalBlobId ?? c.blobId, rate: (c.stretch?.rate ?? 1) * rate },
+                    },
+              ),
+            },
+      ),
+    })),
+
+  revertClipStretch: (id, blobId) => {
+    let restored: RecBlobId | null = null;
+    set((s) => ({
+      tracks: s.tracks.map((t) =>
+        t.id !== id
+          ? t
+          : {
+              ...t,
+              clips: t.clips.map((c) => {
+                if (c.blobId !== blobId || !c.stretch) return c;
+                const { originalBlobId, rate } = c.stretch;
+                restored = originalBlobId;
+                return {
+                  ...c,
+                  blobId: originalBlobId,
+                  durationSec: c.durationSec * rate,
+                  trimStartSec: c.trimStartSec * rate,
+                  trimEndSec: c.trimEndSec * rate,
+                  loopSec: c.loopSec === undefined ? undefined : c.loopSec * rate,
+                  stretch: undefined,
+                };
+              }),
+            },
+      ),
+    }));
+    return restored;
+  },
 
   setClipLoop: (id, blobId, loopSec) =>
     set((s) => ({
@@ -483,5 +540,5 @@ export function startRecordingsAutosave() {
 
 /** Every blobId currently referenced by a recording clip — used to prune orphans. */
 export function referencedRecordingBlobIds(): string[] {
-  return useRecordingsStore.getState().tracks.flatMap((t) => t.clips.map((c) => c.blobId));
+  return useRecordingsStore.getState().tracks.flatMap((t) => t.clips.flatMap((c) => (c.stretch ? [c.blobId, c.stretch.originalBlobId] : [c.blobId])));
 }

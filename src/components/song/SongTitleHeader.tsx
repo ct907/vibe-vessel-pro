@@ -12,13 +12,11 @@ import { SongAttributesMenu } from "./SongAttributesMenu";
 interface Props {
   /** Which tab is currently active — drives which menu items are enabled. */
   activeTab: "lyrics" | "chords" | "progressions" | "recordings" | "voicekey";
-  sortMode: null | "lyrics" | "progressions";
-  onToggleSort: () => void;
   /** Optional control rendered beside the Key·Time·BPM pill (e.g. Track/Chords toggle). */
   metaSlot?: React.ReactNode;
 }
 
-export function SongTitleHeader({ activeTab, sortMode, onToggleSort, metaSlot }: Props) {
+export function SongTitleHeader({ activeTab, metaSlot }: Props) {
   const meta = useSongStore((s) => s.meta);
   const setTitle = useSongStore((s) => s.setTitle);
   const setDescription = useSongStore((s) => s.setDescription);
@@ -87,10 +85,6 @@ export function SongTitleHeader({ activeTab, sortMode, onToggleSort, metaSlot }:
                   <ChevronsDownUp className="h-4 w-4" /> Collapse all sections
                 </>
               )}
-            </DropdownMenuItem>
-            <DropdownMenuItem disabled={!showSort} onClick={onToggleSort}>
-              <ArrowUpDown className="h-4 w-4" />
-              {sortMode === activeTab ? "Done sorting" : "Sort sections"}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

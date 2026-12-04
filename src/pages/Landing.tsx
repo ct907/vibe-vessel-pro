@@ -187,12 +187,16 @@ export default function Landing() {
           <span>Write</span>
           <TaglineChip label="Lyrics" style={LYRICS_STYLE} />
           <span>and</span>
-          <TaglineChip label="Chords" style={CHORDS_STYLE} />
-          <span className="-ml-1">.</span>
+          <span className="inline-flex items-center whitespace-nowrap">
+            <TaglineChip label="Chords" style={CHORDS_STYLE} />
+            <span className="ml-0.5">.</span>
+          </span>
           <TaglineChip label="Record" style={RECORD_STYLE} />
           <span>and</span>
-          <TaglineChip label="Arrange" style={ARRANGE_STYLE} />
-          <span className="-ml-1">.</span>
+          <span className="inline-flex items-center whitespace-nowrap">
+            <TaglineChip label="Arrange" style={ARRANGE_STYLE} />
+            <span className="ml-0.5">.</span>
+          </span>
         </p>
 
         <div className="mx-auto mt-9 grid w-full max-w-[308px] shrink-0 grid-cols-2 gap-x-6 gap-y-3">

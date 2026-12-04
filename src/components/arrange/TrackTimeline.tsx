@@ -1,9 +1,13 @@
 import { useState, useRef, useEffect } from "react";
+import { StretchButton, stretchClip } from "./StretchButton";
+import { MAX_STRETCH } from "@/lib/audio/stretch";
+import { useUIStore } from "@/store/ui";
 import { nanoid } from "nanoid";
 import { cn } from "@/lib/utils";
-import { Plus, Trash2, Timer, GripVertical, Copy, Star, Repeat, Upload, X, MoreVertical, SlidersHorizontal, Scissors, ChevronDown } from "lucide-react";
+import { Plus, Trash2, Timer, GripVertical, Copy, Star, Repeat, Upload, X, MoreVertical, SlidersHorizontal, Scissors, ChevronDown, MoveHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { Draggable, Droppable } from "@hello-pangea/dnd";
+import { sectionTimeline } from "@/lib/music/timeline";
 import { useSongStore } from "@/store/song";
 import {
   useRecordingsStore,
@@ -31,6 +35,7 @@ import { startRecording, type RecorderHandle } from "@/lib/audio/recorder";
 import { ensureTempo } from "@/components/common/TempoGateDialog";
 import { putAudioBlob, deleteAudioBlob, getAudioBlob } from "@/lib/audio/blob-store";
 import { getAudioContext } from "@/lib/audio/context";
+import { roundTripSec } from "@/lib/audio/latency";
 import { scheduleCountIn } from "@/lib/audio/metronome";
 import { useMetronomeStore } from "@/store/metronome";
 import { decodeBlob, cachedPeaks, invalidatePeaks } from "@/lib/audio/waveform";
@@ -126,24 +131,25 @@ function ClipWaveform({
   return <canvas ref={canvasRef} style={{ width, height }} />;
 }
 
-/** Bars for a section = sum of its pattern bars, or a sensible default. */
+/** Section layout on the ruler, from the shared song timeline (same spans the audio layer uses). */
 function useSectionBars() {
   const sections = useSongStore((s) => s.sections);
   const progression = useSongStore((s) => s.progression);
-  const beatsPerBar = useSongStore((s) => s.meta.beatsPerBar);
-  let cursor = 0;
-  const layout = sections.map((sec) => {
-    const bars =
-      progression
-        .filter((p) => (p.sectionId ?? p.id) === sec.id)
-        .reduce((a, p) => a + p.bars, 0) || 4;
+  const meta = useSongStore((s) => s.meta);
+  const beatsPerBar = meta.beatsPerBar;
+  const spans = sectionTimeline(sections, progression, meta);
+  const layout = sections.map((sec, i) => {
     const chords = [...new Map(sec.chords.map((c) => [c.chord.display, c.chord])).values()].slice(0, 4);
-    const tintKey = sec.color;
-    const block = { id: sec.id, label: sec.label, bars, chords, startBar: cursor, tintKey };
-    cursor += bars;
-    return block;
+    return {
+      id: sec.id,
+      label: sec.label,
+      bars: spans[i].lengthBeats / beatsPerBar,
+      chords,
+      startBar: spans[i].startBeat / beatsPerBar,
+      tintKey: sec.color,
+    };
   });
-  return { layout, totalBars: cursor, beatsPerBar };
+  return { layout, totalBars: (spans.at(-1)?.startBeat ?? 0) / beatsPerBar + (spans.at(-1)?.lengthBeats ?? 0) / beatsPerBar, beatsPerBar };
 }
 
 /** Takes clipboard tray, pinned at the top of Track view. Shows every take
@@ -169,7 +175,7 @@ function BestTakesTray() {
               className="hide-scroll flex gap-2 overflow-x-auto"
             >
               {ordered.length === 0 ? (
-                <span className="py-1.5 text-xs italic text-ink-soft">Record takes in Write to drag them here.</span>
+                <span className="py-1.5 text-xs italic text-ink-soft">Takes you record appear here to drag into a track.</span>
               ) : (
                 ordered.map((take, i) => (
                   <Draggable key={take.id} draggableId={`take:${take.id}`} index={i}>
@@ -454,6 +460,14 @@ export function TrackTimeline() {
   };
 
   const [selected, setSelected] = useState<{ trackId: string; blobId: string } | null>(null);
+  /** Body length shown while a clip's stretch grip is dragged or the stretch is baking. */
+  const [stretchPreview, setStretchPreview] = useState<{ blobId: string; bodySec: number; busy?: boolean } | null>(null);
+  const pendingClip = useUIStore((st) => st.pendingClip);
+  useEffect(() => {
+    if (!pendingClip) return;
+    setSelected(pendingClip);
+    useUIStore.getState().setPendingClip(null);
+  }, [pendingClip]);
   const [hoverTrackId, setHoverTrackId] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -461,7 +475,7 @@ export function TrackTimeline() {
 
   const dragRef = useRef<
     | {
-        mode: "move" | "trim-left" | "trim-right" | "loop";
+        mode: "move" | "trim-left" | "trim-right" | "loop" | "stretch";
         trackId: string;
         blobId: string;
         durationSec: number;
@@ -493,7 +507,7 @@ export function TrackTimeline() {
     window.setTimeout(() => {
       if (undone) return;
       const referenced = new Set(
-        useRecordingsStore.getState().tracks.flatMap((tr) => tr.clips.map((c) => c.blobId)),
+        useRecordingsStore.getState().tracks.flatMap((tr) => tr.clips.flatMap((c) => (c.stretch ? [c.blobId, c.stretch.originalBlobId] : [c.blobId]))),
       );
       blobIds.forEach((id) => { if (!referenced.has(id)) void deleteAudioBlob(id); });
     }, 8000);
@@ -579,7 +593,9 @@ export function TrackTimeline() {
       | "trim-left"
       | "trim-right"
       | "loop"
+      | "stretch"
       | undefined) ?? "move";
+    if (stretchPreview?.busy) return;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     dragRef.current = {
       mode,
@@ -622,6 +638,18 @@ export function TrackTimeline() {
       setClipTrim(d.trackId, d.blobId, d.origTrimStart, nTrimEnd);
     } else if (d.mode === "loop") {
       setClipLoop(d.trackId, d.blobId, Math.max(0, sec - d.origStart));
+    } else if (d.mode === "stretch") {
+      // Stretch keeps the clip's start and changes its length; the speed stays
+      // within the engine's limit, measured against the original recording.
+      const clip = tracks.find((t) => t.id === d.trackId)?.clips.find((c) => c.blobId === d.blobId);
+      const current = clip?.stretch?.rate ?? 1;
+      const body = d.origTrimEnd - d.origTrimStart;
+      const minBody = (current * body) / (1 + MAX_STRETCH);
+      const maxBody = (current * body) / (1 - MAX_STRETCH);
+      const beat = secPerBar / beatsPerBar;
+      let end = d.origStart + body + (sec - d.origStart - d.grabOffsetSec);
+      if (!e.shiftKey) end = Math.round(end / beat) * beat;
+      setStretchPreview({ blobId: d.blobId, bodySec: Math.max(minBody, Math.min(maxBody, end - d.origStart)) });
     }
   };
 
@@ -635,6 +663,23 @@ export function TrackTimeline() {
       /* noop */
     }
     (e.currentTarget as HTMLElement).style.pointerEvents = "";
+    if (d.mode === "stretch") {
+      const track = tracks.find((t) => t.id === d.trackId);
+      const clip = track?.clips.find((c) => c.blobId === d.blobId);
+      const preview = stretchPreview;
+      const body = d.origTrimEnd - d.origTrimStart;
+      if (!track || !clip || !preview || !d.moved || Math.abs(preview.bodySec - body) < 0.01) {
+        setStretchPreview(null);
+        return;
+      }
+      const rate = (clip.stretch?.rate ?? 1) * (body / preview.bodySec);
+      setStretchPreview({ ...preview, busy: true });
+      void stretchClip(track, clip, rate)
+        .then((blobId) => setSelected({ trackId: track.id, blobId }))
+        .catch(() => toast.error("Couldn't stretch this clip"))
+        .finally(() => setStretchPreview(null));
+      return;
+    }
     if (d.mode === "move" && d.moved) {
       const st = useRecordingsStore.getState();
       const cur = st.tracks.find((t) => t.id === d.trackId)?.clips.find((c) => c.blobId === d.blobId);
@@ -756,7 +801,8 @@ export function TrackTimeline() {
         // Line the take up with the backing: drop the count-in from its head
         // so the audio heard at the playhead lands at the playhead.
         const fromSec = take?.fromSec ?? useRecordingsStore.getState().playheadSec;
-        const lead = take ? take.playAt - take.recStartedAt : 0;
+        // Over backing, the take also lands late by the device's round-trip delay.
+        const lead = take ? take.playAt - take.recStartedAt + roundTripSec(getAudioContext(), handle.inputLatencySec) : 0;
         const trimStartSec = Math.min(durationSec, Math.max(0, lead));
         if (durationSec - trimStartSec < 0.05) {
           toast("Stopped during the count-in — nothing recorded.");
@@ -1145,8 +1191,9 @@ export function TrackTimeline() {
                             />
                           ))}
                           {track.clips.map((clip) => {
-                            const body = clipBodySec(clip);
-                            const span = clipSpanSec(clip);
+                            const preview = stretchPreview?.blobId === clip.blobId ? stretchPreview : null;
+                            const body = preview ? preview.bodySec : clipBodySec(clip);
+                            const span = preview ? preview.bodySec : clipSpanSec(clip);
                             const looped = (clip.loopSec ?? 0) > body + 0.001;
                             const startBar = clip.startSec / secPerBar + offBars;
                             const spanBars = Math.max(0.5, span / secPerBar);
@@ -1183,6 +1230,7 @@ export function TrackTimeline() {
                                 >
                                   {track.name}
                                   {looped ? ` · ${Math.round(span / Math.max(0.01, body) * 10) / 10}×` : ""}
+                                  {preview ? ` · ${Math.round(((clip.stretch?.rate ?? 1) * clipBodySec(clip) / preview.bodySec) * 100)}%${preview.busy ? " · stretching…" : ""}` : ""}
                                 </span>
                                 <div className="pointer-events-none">
                                   <ClipWaveform
@@ -1206,6 +1254,23 @@ export function TrackTimeline() {
                                       className="absolute bottom-0 top-0 cursor-ew-resize"
                                       style={{ left: trimRightLeft, width: handleW, background: "rgba(255,255,255,0.35)" }}
                                     />
+                                    {!looped && (
+                                      <div
+                                        data-handle="stretch"
+                                        aria-label="Stretch clip"
+                                        title="Drag to stretch (keeps pitch). Hold Shift to skip beat snapping."
+                                        className="absolute flex cursor-ew-resize items-center justify-center rounded"
+                                        style={{
+                                          bottom: 2,
+                                          right: handleW + 2,
+                                          width: 18,
+                                          height: 16,
+                                          background: preview ? "var(--primary-strong)" : "rgba(0,0,0,0.25)",
+                                        }}
+                                      >
+                                        <MoveHorizontal className="pointer-events-none h-2.5 w-2.5 text-white" />
+                                      </div>
+                                    )}
                                     <div
                                       data-handle="loop"
                                       aria-label="Loop clip"
@@ -1325,6 +1390,12 @@ export function TrackTimeline() {
             >
               <Scissors className="h-3.5 w-3.5" /> Split
             </button>
+            <StretchButton
+              track={selectedTrack}
+              clip={selectedClip}
+              secPerBar={secPerBar}
+              onSwapped={(blobId) => setSelected({ trackId: selectedTrack.id, blobId })}
+            />
             {(selectedClip.loopSec ?? 0) > clipBodySec(selectedClip) + 0.001 && (
               <button
                 type="button"

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { nanoid } from "nanoid";
+import { resolveTextPositions, shiftTextPositions } from "@/lib/lyric-anchor";
 import { ChordSymbol, transposeChord, transposeKey, Mode, parseChord, rootToPc } from "@/lib/music/chords";
 import { usePlaybackStore } from "@/store/playback";
 import { useSoundStore, type SoundSettings } from "@/store/sound";
@@ -95,6 +96,10 @@ export interface Section {
    * `line.chords` / `pattern.chords` and the projection will refresh.
    */
   chords: SectionChord[];
+  /** This section's own time signature; undefined = the song's. */
+  timeSig?: { beatsPerBar: number; beatUnit: number };
+  /** Where each lyric-row chord sits over its line's text (character offset), by chord id. Missing = spread over the words. */
+  chordTextPos?: Record<string, number>;
   /** Optional notes/comment for this section. */
   comment?: string;
   /** Section-wide override for whether chord rows render for this section's lines in Write and Record. Undefined = use getSectionChordsVisible()'s default. */
@@ -294,7 +299,11 @@ export interface SongState {
   setDescription: (d: string) => void;
   setKey: (root: string, mode: Mode) => void;
   setBpm: (bpm: number) => void;
-  setTimeSignature: (beatsPerBar: number, beatUnit: number) => void;
+  /**
+   * Song-wide, or for one section with `sectionId`. `rescale` stretches chord lengths by the
+   * bar-size ratio so they keep their bar positions; otherwise they keep their beats and bar lines move.
+   */
+  setTimeSignature: (beatsPerBar: number, beatUnit: number, opts?: { sectionId?: string; rescale?: boolean }) => void;
   transposeSong: (semitones: number) => void;
 
   // ---- sections ----
@@ -322,6 +331,8 @@ export interface SongState {
   addLine: (sectionId: string, afterId?: string) => string;
   removeLine: (sectionId: string, id: string) => void;
   setLineText: (sectionId: string, id: string, text: string) => void;
+  /** Puts a lyric-row chord over a character position of its line and reorders the line's chords to match. */
+  setChordTextPos: (sectionId: string, lineId: string, chordId: string, pos: number) => void;
   /** Split a lyric line at `caretIndex`: text before stays, text after (and its
    *  chords) moves to a new line inserted below. Returns the new line's id. */
   splitLine: (sectionId: string, id: string, caretIndex: number) => { newLineId: string } | null;
@@ -1025,13 +1036,9 @@ export function getLineChordsViaSSOT(section: Section, lineId: string): ChordAnc
   return out;
 }
 
-/**
- * Effective chord-row visibility for a section in Write and Record. Explicit
- * user choice (chordsVisible !== undefined) always wins; otherwise chord rows
- * are shown so the "add your chords here" target is always discoverable.
- */
-export function getSectionChordsVisible(section: Section): boolean {
-  return section.chordsVisible ?? true;
+/** The chord row is always shown; the old per-section hide switch is gone (views decide emphasis instead). */
+export function getSectionChordsVisible(_section: Section): boolean {
+  return true;
 }
 
 /**
@@ -1670,31 +1677,39 @@ export const useSongStore = create<SongState>((rawSet, get) => {
   }); },
   setBpm: (bpm) => set((s) => ({ meta: { ...s.meta, tempoSet: true, bpm: Math.max(40, Math.min(220, bpm)) } })),
 
-  setTimeSignature: (beatsPerBar, beatUnit) => set((s) => {
-    const bpb = Math.max(1, Math.min(16, Math.round(beatsPerBar)));
-    const bu = [2, 4, 8, 16].includes(beatUnit) ? beatUnit : 4;
-    // Propagate beatsPerBar to every pattern block and wipe mirrors; placement
-    // is re-derived from SSOT below so overflowing chords spill into the next
-    // block or a fresh (cont.) block instead of being silently dropped.
-    const progression = s.progression.map((p) => ({ ...p, beatsPerBar: bpb, chords: [] as PatternChord[] }));
-    const capById = new Map(progression.map((p) => [p.id, p.bars * bpb] as const));
-    const sections = s.sections.map((sec) => ({
-      ...sec,
-      chords: sec.chords.map((sc) => {
-        const pp = sc.progressionPlacement;
-        if (!pp) return sc;
-        const cap = capById.get(pp.patternId) ?? pp.lengthBeats;
-        const len = Math.max(0.5, Math.min(pp.lengthBeats, cap));
-        return { ...sc, progressionPlacement: { patternId: pp.patternId, startBeat: 0, lengthBeats: len } };
-      }),
-    }));
-    const synced = syncMirrorsFromAllSectionChords(sections, progression);
-    return {
-      meta: { ...s.meta, beatsPerBar: bpb, beatUnit: bu },
-      sections: synced.sections,
-      progression: synced.progression,
-    };
-  }),
+  setTimeSignature: (beatsPerBar, beatUnit, opts = {}) => {
+    pushHistory(get);
+    set((s) => {
+      const bpb = Math.max(1, Math.min(16, Math.round(beatsPerBar)));
+      const bu = [2, 4, 8, 16].includes(beatUnit) ? beatUnit : 4;
+      const affected = (sectionId: string) => !opts.sectionId || sectionId === opts.sectionId;
+      const oldBpb = new Map(s.progression.map((p) => [p.id, p.beatsPerBar] as const));
+      // Mirrors are wiped and re-derived from the section chords below.
+      const progression = s.progression.map((p) =>
+        affected(p.sectionId ?? p.id) ? { ...p, beatsPerBar: bpb, chords: [] as PatternChord[] } : p,
+      );
+      const sections = s.sections.map((sec) => {
+        if (!affected(sec.id)) return sec;
+        return {
+          ...sec,
+          timeSig: opts.sectionId && (bpb !== s.meta.beatsPerBar || bu !== s.meta.beatUnit) ? { beatsPerBar: bpb, beatUnit: bu } : undefined,
+          chords: sec.chords.map((sc) => {
+            const pp = sc.progressionPlacement;
+            if (!pp) return sc;
+            const ratio = opts.rescale ? bpb / (oldBpb.get(pp.patternId) ?? bpb) : 1;
+            const len = Math.max(0.5, Math.round(pp.lengthBeats * ratio * 2) / 2);
+            return { ...sc, progressionPlacement: { patternId: pp.patternId, startBeat: 0, lengthBeats: len } };
+          }),
+        };
+      });
+      const synced = syncMirrorsFromAllSectionChords(sections, progression);
+      return {
+        meta: opts.sectionId ? s.meta : { ...s.meta, beatsPerBar: bpb, beatUnit: bu },
+        sections: synced.sections,
+        progression: synced.progression,
+      };
+    });
+  },
 
   transposeSong: (semitones) => { pushHistory(get, true); return set((s) => ({
     meta: { ...s.meta, keyRoot: transposeKey(s.meta.keyRoot, semitones) },
@@ -1713,7 +1728,9 @@ export const useSongStore = create<SongState>((rawSet, get) => {
 
   // ---- sections ----
   addSection: (type = "verse", label, afterId) => {
-    const { section, pattern } = makeSection(type, label);
+    const made = makeSection(type, label);
+    const section = made.section;
+    const pattern = { ...made.pattern, beatsPerBar: get().meta.beatsPerBar };
     set((s) => {
       const at = afterId ? s.sections.findIndex((x) => x.id === afterId) : -1;
       if (at < 0) return { sections: [...s.sections, section], progression: [...s.progression, pattern] };
@@ -1824,7 +1841,7 @@ export const useSongStore = create<SongState>((rawSet, get) => {
             mirrorId: c.mirrorId ? mapId(c.mirrorId) : undefined,
           })),
         }))
-      : [{ id: newId, sectionId: newId, label: newSection.label, bars: 4, beatsPerBar: 4, chords: [] }];
+      : [{ id: newId, sectionId: newId, label: newSection.label, bars: 4, beatsPerBar: get().meta.beatsPerBar, chords: [] }];
 
     set((s) => {
       const sections = [...s.sections];
@@ -2003,8 +2020,12 @@ export const useSongStore = create<SongState>((rawSet, get) => {
     set((s) => ({
     sections: s.sections.map((sec) => {
       if (sec.id !== sectionId) return sec;
+      const editedLine = sec.lines.find((l) => l.id === id);
       return {
         ...sec,
+        chordTextPos: editedLine
+          ? shiftTextPositions(sec.chordTextPos, editedLine.chords.map((c) => c.id), editedLine.text, text)
+          : sec.chordTextPos,
         // Chord row is decoupled from lyric text; reflow word-anchored chords so:
         //  • newly-typed words pick up floating chords on their left,
         //  • deleted words leave their chord as floating (it falls beside its neighbor),
@@ -2758,6 +2779,36 @@ export const useSongStore = create<SongState>((rawSet, get) => {
       } as any);
     });
     return result;
+  },
+
+  setChordTextPos: (sectionId, lineId, chordId, pos) => {
+    pushHistory(get);
+    set((s) => {
+      const sec = s.sections.find((x) => x.id === sectionId);
+      const line = sec?.lines.find((l) => l.id === lineId);
+      if (!sec || !line) return {};
+      const onLine = sec.chords
+        .filter((c) => c.lyricsPlacement?.lineId === lineId)
+        .sort((a, b) => a.lyricsPlacement!.slotIndex - b.lyricsPlacement!.slotIndex);
+      if (!onLine.some((c) => c.id === chordId)) return {};
+      const current = resolveTextPositions(line.text, onLine.map((c) => c.id), sec.chordTextPos);
+      const posById = new Map(onLine.map((c, i) => [c.id, c.id === chordId ? Math.max(0, Math.min(line.text.length, pos)) : current[i]]));
+      // Left to right by position; the moved chord goes after equals on the side it came from.
+      const order = [...onLine].sort((a, b) => posById.get(a.id)! - posById.get(b.id)! || (a.id === chordId ? 1 : b.id === chordId ? -1 : 0));
+      const slotOf = new Map(order.map((c, i) => [c.id, i * 2]));
+      const chordTextPos = { ...(sec.chordTextPos ?? {}) };
+      posById.forEach((v, id) => { chordTextPos[id] = v; });
+      const withSlots = sec.chords.map((c) =>
+        slotOf.has(c.id) && c.lyricsPlacement ? { ...c, lyricsPlacement: { ...c.lyricsPlacement, slotIndex: slotOf.get(c.id)! } } : c,
+      );
+      const idxs: number[] = [];
+      withSlots.forEach((c, i) => { if (c.lyricsPlacement?.lineId === lineId) idxs.push(i); });
+      const sorted = idxs.map((i) => withSlots[i]).sort((a, b) => a.lyricsPlacement!.slotIndex - b.lyricsPlacement!.slotIndex);
+      const reordered = withSlots.slice();
+      idxs.forEach((i, k) => { reordered[i] = sorted[k]; });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return ({ sections: s.sections.map((x) => (x.id === sectionId ? { ...x, chords: reordered, chordTextPos } : x)), [SSOT_MODE]: true } as any);
+    });
   },
 
   moveChordToSlot: (sectionId, lineId, anchorId, slotIndex) => {

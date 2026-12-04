@@ -19,6 +19,7 @@ import {
   Scissors,
   Trash2,
   X,
+  Sparkles,
 } from "lucide-react";
 
 type Mode = "progression" | "lyrics";
@@ -62,6 +63,12 @@ export interface FloatingChordToolbarProps {
    *  of the normal controls — the user is mid-paste, picking a target slot. */
   pasteMode?: boolean;
   onCancelPaste?: () => void;
+  /** Opens the chord picker on the active chord. */
+  onEditChord?: () => void;
+  /** Copies the active chord(s) into the next free slot. */
+  onDuplicate?: () => void;
+  /** Opens Spice for the active chord's line. */
+  onSpice?: () => void;
   onExitEdit: () => void;
 }
 
@@ -232,6 +239,9 @@ export function FloatingChordToolbar({
   onPaste,
   pasteMode = false,
   onCancelPaste,
+  onEditChord,
+  onDuplicate,
+  onSpice,
   onExitEdit,
 }: FloatingChordToolbarProps) {
   const isDesktop = useIsDesktop();
@@ -369,7 +379,7 @@ export function FloatingChordToolbar({
           className={cn(
             "pointer-events-auto origin-bottom rounded-2xl border bg-popover shadow-lg px-3 py-2",
             "flex flex-row items-center gap-1 max-w-[calc(100vw-2rem-var(--side-panel-w,0px))] overflow-x-auto",
-            expanded || pasteMode ? "scale-100 opacity-100" : "scale-0 opacity-0 pointer-events-none",
+            effectiveExpanded ? "scale-100 opacity-100" : "scale-0 opacity-0 pointer-events-none",
           )}
         >
           {pasteMode ? pasteHint : (
@@ -393,6 +403,9 @@ export function FloatingChordToolbar({
           >
             {middleLabel}
           </span>
+          {onEditChord && <LabeledBtn icon={<Pencil className="h-5 w-5" />} label="Edit" disabled={!activeChord} onClick={onEditChord} />}
+          {onDuplicate && <LabeledBtn icon={<Copy className="h-5 w-5" />} label="Duplicate" disabled={!hasContext} onClick={onDuplicate} />}
+          {onSpice && <LabeledBtn icon={<Sparkles className="h-5 w-5" />} label="Spice" disabled={!activeChord} onClick={onSpice} />}
           {divider}
           <LabeledBtn
             icon={<Minus className="h-5 w-5" />}
@@ -486,7 +499,7 @@ export function FloatingChordToolbar({
           "absolute bottom-0 right-0 origin-bottom-right pointer-events-auto",
           "rounded-2xl border bg-[var(--paper-card)] dark:bg-[var(--cocoa-soft)] dark:text-[var(--cocoa-foreground)] shadow-lg overflow-hidden",
           "w-[22rem] max-w-[calc(100vw-2rem)]",
-          expanded || pasteMode ? "scale-100 opacity-100" : "scale-0 opacity-0 pointer-events-none",
+          effectiveExpanded ? "scale-100 opacity-100" : "scale-0 opacity-0 pointer-events-none",
         )}
       >
         {pasteMode ? pasteHint : (
@@ -502,6 +515,21 @@ export function FloatingChordToolbar({
           >
             {middleLabel}
           </span>
+          {onEditChord && (
+            <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" disabled={!activeChord} onClick={onEditChord} aria-label="Edit chord" title="Edit chord">
+              <Pencil className="h-5 w-5" />
+            </Button>
+          )}
+          {onDuplicate && (
+            <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" disabled={!hasContext} onClick={onDuplicate} aria-label="Duplicate chord" title="Duplicate chord">
+              <Copy className="h-5 w-5" />
+            </Button>
+          )}
+          {onSpice && (
+            <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" disabled={!activeChord} onClick={onSpice} aria-label="Spice" title="Spice">
+              <Sparkles className="h-5 w-5" />
+            </Button>
+          )}
           <Button
             size="icon"
             variant="ghost"
