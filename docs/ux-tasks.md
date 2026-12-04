@@ -34,7 +34,8 @@ Check this file before starting UX work. Tick items off and add new decisions he
   fill for the whole section (header + lines), from the section colour; default
   is a very light paper shade. Replace the ♪ icon with a **drag handle** that
   reorders the section. (Done: header is transparent, whole section has one light
-  tint, grip handle drags to reorder by dropping on another section.)
+  tint, grip handle drags to reorder by dropping on another section. Tints doubled in
+  saturation on 2026-12-04 at the user's request.)
 - ✅ **B2 Add after the focused section.** The Add action inserts the new section
   after the section that holds the caret, or at the end if none. The active section
   gets a subtle **blue** highlight so the landing spot is visible. No implicit
@@ -189,3 +190,4 @@ Spec for E1: `docs/data-model-spec.md` (draft; see its "Built" note for what shi
 | 2026-12-04 | O3: a section's Play starts at the section's start on the clock; overlapping audio plays from that timecode |
 | 2026-12-04 | E1: saved format v4 (one record per chord, grid per line); in-memory projections stay; pre-v4 copies kept and restorable |
 | 2026-12-04 | D1: no syllable placement; a chord can sit before the first word or after the last word of a line |
+| 2026-12-04 | Section colour tints at twice the chroma (light and dark); header fills unchanged |
