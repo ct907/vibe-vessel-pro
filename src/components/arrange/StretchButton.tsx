@@ -12,31 +12,53 @@ import { MAX_STRETCH } from "@/lib/audio/stretch";
 
 const WARN_AT = 0.15;
 
-/** Pitch-preserving speed change for the selected clip. Always baked from the untouched original. */
-export function StretchButton({ track, clip, onSwapped }: { track: RecTrack; clip: RecClip; onSwapped: (blobId: string) => void }) {
+/**
+ * Bake a pitch-preserving speed change into a clip, always from the untouched
+ * original. `rate` is the total speed against the original (1.1 = 10% faster).
+ * Returns the clip's new blob id.
+ */
+export async function stretchClip(track: RecTrack, clip: RecClip, rate: number): Promise<string> {
   const current = clip.stretch?.rate ?? 1;
+  const sourceId = clip.stretch?.originalBlobId ?? clip.blobId;
+  const blob = await getAudioBlob(sourceId);
+  if (!blob) throw new Error("original audio is missing");
+  const { bakeStretch } = await import("@/lib/audio/stretch");
+  const baked = await bakeStretch(await decodeBlob(blob), rate);
+  const newId = nanoid();
+  await putAudioBlob(newId, baked);
+  const old = clip.blobId;
+  useRecordingsStore.getState().applyClipStretch(track.id, old, newId, rate / current);
+  if (clip.stretch) {
+    clearDecodedCache(old);
+    invalidatePeaks(old);
+  }
+  return newId;
+}
+
+/** The speed that makes the clip's body fill a whole number of bars, if one is within the stretch limit. */
+export function fitToBars(clip: RecClip, secPerBar: number): { bars: number; rate: number } | null {
+  const current = clip.stretch?.rate ?? 1;
+  const body = clip.trimEndSec - clip.trimStartSec;
+  const bars = Math.max(1, Math.round(body / secPerBar));
+  const rate = current * (body / (bars * secPerBar));
+  if (Math.abs(rate - 1) > MAX_STRETCH + 1e-9 || Math.abs(rate - current) < 0.005) return null;
+  return { bars, rate };
+}
+
+/** Pitch-preserving speed change for the selected clip. Always baked from the untouched original. */
+export function StretchButton({ track, clip, secPerBar, onSwapped }: { track: RecTrack; clip: RecClip; secPerBar: number; onSwapped: (blobId: string) => void }) {
+  const current = clip.stretch?.rate ?? 1;
+  const fit = fitToBars(clip, secPerBar);
   const [pct, setPct] = useState(Math.round(current * 100));
   const [busy, setBusy] = useState(false);
   const total = pct / 100;
   const heavy = Math.abs(total - 1) > WARN_AT;
 
-  const apply = async () => {
+  const run = async (rate: number) => {
     setBusy(true);
     try {
-      const sourceId = clip.stretch?.originalBlobId ?? clip.blobId;
-      const blob = await getAudioBlob(sourceId);
-      if (!blob) throw new Error("original audio is missing");
-      const { bakeStretch } = await import("@/lib/audio/stretch");
-      const baked = await bakeStretch(await decodeBlob(blob), total);
-      const newId = nanoid();
-      await putAudioBlob(newId, baked);
-      const old = clip.blobId;
-      useRecordingsStore.getState().applyClipStretch(track.id, old, newId, total / current);
-      if (clip.stretch) {
-        clearDecodedCache(old);
-        invalidatePeaks(old);
-      }
-      onSwapped(newId);
+      onSwapped(await stretchClip(track, clip, rate));
+      setPct(Math.round(rate * 100));
     } catch {
       toast.error("Couldn't stretch this clip");
     } finally {
@@ -79,11 +101,22 @@ export function StretchButton({ track, clip, onSwapped }: { track: RecTrack; cli
           <button
             type="button"
             disabled={busy || pct === Math.round(current * 100)}
-            onClick={() => void apply()}
+            onClick={() => void run(total)}
             className="btn-sculpt-amber inline-flex h-8 flex-1 items-center justify-center rounded-lg px-3 text-xs font-semibold disabled:opacity-50"
           >
             {busy ? "Stretching…" : "Apply"}
           </button>
+          {fit && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void run(fit.rate)}
+              className="btn-sculpt-cream inline-flex h-8 items-center rounded-lg px-3 text-xs font-semibold"
+              title={`Speed ${Math.round(fit.rate * 100)}%`}
+            >
+              Fit {fit.bars} bar{fit.bars === 1 ? "" : "s"}
+            </button>
+          )}
           {clip.stretch && (
             <button type="button" disabled={busy} onClick={revert} className="btn-sculpt-cream inline-flex h-8 items-center rounded-lg px-3 text-xs font-semibold">
               Revert

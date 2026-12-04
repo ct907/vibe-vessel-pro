@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { stretchChannels, stretchRate, withinStretchCap } from "@/lib/audio/stretch";
+import { fitToBars } from "@/components/arrange/StretchButton";
+import type { RecClip } from "@/store/recordings";
 
 const sr = 44100;
 const sine = (hz: number, sec: number) => Float32Array.from({ length: Math.round(sr * sec) }, (_, i) => 0.5 * Math.sin((2 * Math.PI * hz * i) / sr));
@@ -43,5 +45,30 @@ describe("clip stretch bookkeeping", () => {
     expect(st.revertClipStretch("t", "new")).toBe("orig");
     c = useRecordingsStore.getState().tracks[0].clips[0];
     expect([c.blobId, c.durationSec, c.trimStartSec, c.trimEndSec, c.stretch]).toEqual(["orig", 10, 1, 9, undefined]);
+  });
+});
+
+describe("fitToBars", () => {
+  const clip = (body: number, rate?: number): RecClip => ({
+    blobId: "b", mime: "audio/wav", durationSec: body, startSec: 0, trimStartSec: 0, trimEndSec: body,
+    ...(rate ? { stretch: { originalBlobId: "o", rate } } : {}),
+  });
+
+  it("speeds a clip to the nearest whole number of bars", () => {
+    expect(fitToBars(clip(5), 2.5)).toBeNull();
+    const fit = fitToBars(clip(5.5), 2.5)!;
+    expect(fit.bars).toBe(2);
+    expect(fit.rate).toBeCloseTo(1.1);
+  });
+
+  it("measures the speed against the original recording", () => {
+    // Already at 110 %: a 4.4 s body fits 2 bars of 2.5 s at 0.968× of the current speed.
+    const fit = fitToBars(clip(4.4, 1.1), 2.5)!;
+    expect(fit.bars).toBe(2);
+    expect(fit.rate).toBeCloseTo(1.1 * (4.4 / 5));
+  });
+
+  it("returns null past the stretch limit", () => {
+    expect(fitToBars(clip(3.6), 2.5)).toBeNull();
   });
 });
