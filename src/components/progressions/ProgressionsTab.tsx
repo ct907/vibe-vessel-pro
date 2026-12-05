@@ -176,10 +176,6 @@ interface PatternProps {
   /** When true, the card background spans the full row width while content stays in the left ~85% (mobile non-last blocks). */
   extendBackground?: boolean;
   blockRef?: React.RefObject<HTMLDivElement | null>;
-  spiceButtonRef?: React.RefObject<HTMLButtonElement | null>;
-  spiceHeaderRef?: React.RefObject<HTMLDivElement | null>;
-  onVariationApplied?: () => void;
-  onSpiceOpenChange?: (open: boolean) => void;
   onChordClick: (patternId: string, chordId: string) => void;
 }
 
@@ -215,10 +211,6 @@ function PatternBlock({
   effectiveOffset,
   extendBackground = false,
   blockRef: blockRefProp,
-  spiceButtonRef,
-  spiceHeaderRef,
-  onVariationApplied,
-  onSpiceOpenChange,
   onChordClick,
 }: PatternProps) {
   const {
@@ -232,9 +224,6 @@ function PatternBlock({
     bulkSetChordOctave,
   } = useSongStore();
   
-  const [previewingSpiceChords, setPreviewingSpiceChords] = useState<ChordSymbol[] | null>(null);
-  const [spiceOpen, setSpiceOpen] = useState(false);
-  useEffect(() => { onSpiceOpenChange?.(spiceOpen); }, [spiceOpen, onSpiceOpenChange]);
   const setFocusedPattern = usePlaybackStore((s) => s.setFocusedPattern);
   const playbackCurrent = usePlaybackStore((s) => s.current);
   const isPlaying = usePlaybackStore((s) => s.isPlaying);
@@ -818,17 +807,6 @@ function PatternBlock({
           })()}
       </div>
 
-      <SpiceDropdown
-        open={spiceOpen}
-        onOpenChange={setSpiceOpen}
-        triggerRef={spiceButtonRef}
-        pattern={pattern}
-        activeChordId={activeChordId}
-        onAuditionChange={setPreviewingSpiceChords}
-        onVariationApplied={onVariationApplied}
-        headerRef={spiceHeaderRef}
-      />
-
     </div>
   );
 }
@@ -910,6 +888,13 @@ function SectionGroup({
   const canDeleteSection = totalSections > 1;
   const { theme } = useTheme();
   const [customRenameOpen, setCustomRenameOpen] = useState(false);
+  const [tool, setTool] = useState<"spice" | "sound" | null>(null);
+  // Spice works on one line: the one holding the selected chord, else the first line with two or more chords.
+  const spiceBlock = (() => {
+    if (!section) return undefined;
+    const spiceable = blocks.filter((b) => getPatternChordsViaSSOT(section, b).length >= 2);
+    return spiceable.find((b) => getPatternChordsViaSSOT(section, b).some((c) => c.id === activeChordId)) ?? spiceable[0];
+  })();
   const [pendingKeyChange, setPendingKeyChange] = useState(false);
   const effectiveOffsets = useMemo(() => computeEffectiveOffsets(allSections), [allSections]);
   const effectiveOffset = effectiveOffsets[index] ?? 0;
@@ -1207,10 +1192,6 @@ function SectionGroup({
                     onPasteIntoBlock={onPasteIntoBlock}
                     effectiveOffset={effectiveOffset}
                     blockRef={i === 0 ? firstBlockRef : undefined}
-                    spiceButtonRef={i === 0 ? firstSpiceButtonRef : undefined}
-                    spiceHeaderRef={i === 0 ? firstSpiceHeaderRef : undefined}
-                    onVariationApplied={i === 0 ? onFirstBlockVariationApplied : undefined}
-                    onSpiceOpenChange={i === 0 ? onFirstSpiceOpenChange : undefined}
                   />
                 ) : (
                   <button
@@ -1300,7 +1281,26 @@ function SectionGroup({
                 {blocks.map((p, i) => renderBlock(p, i))}
               </div>
               {addBlockRow}
-              <SectionSoundDropdowns sectionId={sectionId} />
+              <div className="mt-3 grid grid-cols-2 items-start gap-2">
+                {spiceBlock && (
+                  <SpiceDropdown
+                    open={tool === "spice"}
+                    onOpenChange={(o) => { setTool(o ? "spice" : null); onFirstSpiceOpenChange?.(o); }}
+                    className={tool === "spice" ? "col-span-2" : "col-span-1"}
+                    triggerRef={firstSpiceButtonRef}
+                    headerRef={firstSpiceHeaderRef}
+                    pattern={spiceBlock}
+                    activeChordId={activeChordId}
+                    onVariationApplied={onFirstBlockVariationApplied}
+                  />
+                )}
+                <SectionSoundDropdowns
+                  sectionId={sectionId}
+                  open={tool === "sound"}
+                  onOpenChange={(o) => setTool(o ? "sound" : null)}
+                  className={cn(tool === "sound" || !spiceBlock ? "col-span-2" : "col-span-1")}
+                />
+              </div>
             </div>
           );
         })()}

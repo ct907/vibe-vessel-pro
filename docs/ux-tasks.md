@@ -192,3 +192,4 @@ Spec for E1: `docs/data-model-spec.md` (draft; see its "Built" note for what shi
 | 2026-12-04 | D1: no syllable placement; a chord can sit before the first word or after the last word of a line |
 | 2026-12-04 | Section colour tints at twice the chroma (light and dark); header fills unchanged |
 | 2026-12-05 | Chords view: Spice is a dropdown under each line's chord block, and each section has Pad, Bass and Drums dropdowns under its blocks; each shows its current setting and opens to the controls. Lyrics view keeps the Spice sheet; the section Sound sheet remains for Lyrics view |
+| 2026-12-05 | Chords view: Spice and Sound are two cells in one row under Add block; the open one spans the full width and only one is open at a time. Spice acts on the line holding the selected chord, else the first line with two or more chords |

@@ -10,7 +10,7 @@ import {
   type PartId, type SectionSound, type SoundPreset,
 } from "@/store/sound";
 import { ArpControls, BassControls, DrumControls } from "./SoundPanel";
-import { ChevronDown, Drum, Guitar, Piano, RotateCcw } from "lucide-react";
+import { ChevronDown, Drum, Guitar, Piano, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { GROOVES } from "@/lib/music/grooves";
 import { DRUM_KITS } from "@/lib/audio/drums";
 import { cn } from "@/lib/utils";
@@ -152,12 +152,35 @@ function PartDropdown({ part, sectionId }: { part: PartId; sectionId: string }) 
   );
 }
 
-/** Pad, Bass and Drums for one section as three dropdowns; each shows its current setting and opens to its controls. */
-export function SectionSoundDropdowns({ sectionId }: { sectionId: string }) {
+/** Section sound as one dropdown cell: the closed cell names the parts that play; open, it lists Pad, Bass and Drums, each its own dropdown. */
+export function SectionSoundDropdowns({ sectionId, open, onOpenChange, className }: {
+  sectionId: string;
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  className?: string;
+}) {
+  const pad = usePartSummary("pad", sectionId);
+  const bass = usePartSummary("bass", sectionId);
+  const drums = usePartSummary("drums", sectionId);
+  const playing = [pad.on && "Pad", bass.on && "Bass", drums.on && "Drums"].filter(Boolean).join(" · ");
+  const changed = pad.changed || bass.changed || drums.changed;
   return (
-    <div className="mt-3 space-y-1.5" data-section-sound={sectionId}>
-      {(["pad", "bass", "drums"] as const).map((part) => <PartDropdown key={part} part={part} sectionId={sectionId} />)}
-    </div>
+    <Collapsible open={open} onOpenChange={onOpenChange} className={cn("rounded-lg", className)} style={{ background: "var(--paper-shade)" }} data-section-sound={sectionId}>
+      <CollapsibleTrigger asChild>
+        <button type="button" className="flex w-full items-center gap-2 px-3 h-10 text-left" aria-label="Sound for this section">
+          <SlidersHorizontal className="h-4 w-4 shrink-0" style={{ color: "var(--primary)" }} />
+          <span className="min-w-0 flex-1 truncate text-sm">
+            <span className="text-[11px] uppercase tracking-wide font-semibold text-muted-foreground">Sound</span>
+            <span className="ml-1.5 text-muted-foreground">{playing || "off"}</span>
+          </span>
+          {changed && <span className="h-1.5 w-1.5 rounded-full bg-primary shrink-0" aria-label="changed for this section" />}
+          <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
+        </button>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="px-2 pb-2 space-y-1.5">
+        {(["pad", "bass", "drums"] as const).map((part) => <PartDropdown key={part} part={part} sectionId={sectionId} />)}
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
