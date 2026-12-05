@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDndStore } from "@/store/dnd";
+import { useDefaultsStore } from "@/store/defaults";
 import { useSongStore, getSectionDisplayName, getPatternChordsViaSSOT, withHistoryGroup, minLockBeats as minLockBeatsForPattern, type PatternBlock as PatternBlockType, type SectionType } from "@/store/song";
 import { usePlaybackStore } from "@/store/playback";
 import { ChordPickerSheet } from "@/components/chord/ChordPickerSheet";
@@ -177,6 +178,7 @@ interface PatternProps {
   extendBackground?: boolean;
   blockRef?: React.RefObject<HTMLDivElement | null>;
   onChordClick: (patternId: string, chordId: string) => void;
+  addButtonRef?: React.RefObject<HTMLButtonElement | null>;
 }
 
 function formatBeats(n: number) {
@@ -190,6 +192,8 @@ function formatBeats(n: number) {
  * capped at 100% (its chord chips, which flex by lengthBeats, compress to fit).
  */
 const PX_PER_BEAT = 40;
+/** The Add button beside a block (w-11) and its gap. */
+const ADD_BUTTON_PX = 52;
 
 function PatternBlock({
   pattern,
@@ -212,6 +216,7 @@ function PatternBlock({
   extendBackground = false,
   blockRef: blockRefProp,
   onChordClick,
+  addButtonRef,
 }: PatternProps) {
   const {
     setPatternLock,
@@ -488,7 +493,8 @@ function PatternBlock({
         </div>
       )}
 
-      <div className="relative">
+      <div className="flex items-stretch gap-2">
+      <div className="relative min-w-0 flex-1">
         {(() => {
           const slotCount = Math.max(1, Math.ceil(gridBeats - 1e-6));
           const beatsPerBar = pattern.beatsPerBar;
@@ -806,6 +812,23 @@ function PatternBlock({
             );
           })()}
       </div>
+      <button
+        type="button"
+        ref={addButtonRef}
+        data-add-chord={pattern.id}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (pasteMode) { onPasteIntoBlock?.(pattern.id); return; }
+          onPickerOpen(pattern.id, sortedChords.length);
+        }}
+        className="shrink-0 w-11 rounded-md inline-flex items-center justify-center transition-colors"
+        style={{ background: "var(--paper-shade)", boxShadow: "var(--shadow-recess)", color: "var(--primary-strong)" }}
+        aria-label="Add chord"
+        title="Add chord"
+      >
+        <Plus className="h-5 w-5" />
+      </button>
+      </div>
 
     </div>
   );
@@ -889,6 +912,9 @@ function SectionGroup({
   const { theme } = useTheme();
   const [customRenameOpen, setCustomRenameOpen] = useState(false);
   const [tool, setTool] = useState<"spice" | "sound" | null>(null);
+  const defaultBars = useDefaultsStore((d) => d.defaultPatternBars);
+  const barsPerLine = section?.barsPerLine ?? defaultBars;
+  const setSectionBarsPerLine = useSongStore((s) => s.setSectionBarsPerLine);
   // Spice works on one line: the one holding the selected chord, else the first line with two or more chords.
   const spiceBlock = (() => {
     if (!section) return undefined;
@@ -1082,6 +1108,31 @@ function SectionGroup({
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuSeparator />
+                <div className="px-2 py-1.5 flex items-center justify-between gap-2" onClick={(e) => e.stopPropagation()}>
+                  <span className="text-xs text-muted-foreground">Bars per line</span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      className="h-7 w-7 inline-flex items-center justify-center rounded hover:bg-accent disabled:opacity-30"
+                      disabled={barsPerLine <= 1}
+                      onClick={() => setSectionBarsPerLine(sectionId, barsPerLine - 1)}
+                      aria-label="Fewer bars per line"
+                    >
+                      <Minus className="h-3.5 w-3.5" />
+                    </button>
+                    <span className="w-6 text-center text-sm font-mono-chord">{barsPerLine}</span>
+                    <button
+                      type="button"
+                      className="h-7 w-7 inline-flex items-center justify-center rounded hover:bg-accent disabled:opacity-30"
+                      disabled={barsPerLine >= 32}
+                      onClick={() => setSectionBarsPerLine(sectionId, barsPerLine + 1)}
+                      aria-label="More bars per line"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+                <DropdownMenuSeparator />
                 <div className="px-2 py-1.5">
                   <p className="text-xs text-muted-foreground mb-1.5">Section color</p>
                   <div className="grid grid-cols-8 gap-1">
@@ -1141,10 +1192,6 @@ function SectionGroup({
 
 
         {(() => {
-          const sectionHasChords = !!section && blocks.some((b) => getPatternChordsViaSSOT(section, b).length > 0);
-          // A section with lyrics but no chords still shows its rows as empty
-          // blocks (each labelled with its lyric) rather than one bare prompt.
-          const sectionHasLyrics = !!section && section.lines.some((l) => !l._isChordOverflow && l.text.trim().length > 0);
           const renderBlock = (p: PatternBlockType, i: number) => {
             const otherAll = allPatterns
               .filter((q) => q.id !== p.id)
@@ -1160,19 +1207,11 @@ function SectionGroup({
                   label: `${sectionName}: Block ${blockNum}`,
                 };
               });
-            const blockHasChords = section ? getPatternChordsViaSSOT(section, p).length > 0 : false;
-            // The lyric line this block projects (1 block ⇔ 1 line). Shown on the
-            // empty "add chords" placeholder so a chordless line is identifiable.
-            const blockLineText = section?.lines.find((l) => l.id === p.lineId)?.text?.trim() ?? "";
-            // Filled blocks size proportionally to their beats; empty placeholders
-            // span the full column so they match the pattern-block width.
-            const blockWidth: number | string = blockHasChords
-              ? p.bars * p.beatsPerBar * PX_PER_BEAT
-              : "100%";
+            // Blocks size proportionally to their beats, plus room for the Add button.
+            const blockWidth = p.bars * p.beatsPerBar * PX_PER_BEAT + ADD_BUTTON_PX;
             return (
               <div key={p.id} className="min-w-0 shrink-0 max-w-full" style={{ width: blockWidth }}>
-                {blockHasChords ? (
-                  <PatternBlock
+                <PatternBlock
                     pattern={p}
                     blockIndex={i}
                     blocksInSection={blocks.length}
@@ -1192,95 +1231,16 @@ function SectionGroup({
                     onPasteIntoBlock={onPasteIntoBlock}
                     effectiveOffset={effectiveOffset}
                     blockRef={i === 0 ? firstBlockRef : undefined}
+                    addButtonRef={i === 0 ? addChordsRef : undefined}
                   />
-                ) : (
-                  <button
-                    ref={addChordsRef}
-                    type="button"
-                    data-pattern-block={p.id}
-                    onClick={pasteMode ? () => onPasteIntoBlock?.(p.id) : () => onPickerOpen(p.id, 0)}
-                    className={cn(
-                      "w-full rounded-lg border-2 border-dashed border-border/60 bg-[var(--paper-card)]/40 flex flex-col gap-2 p-3 text-left text-muted-foreground hover:text-foreground hover:bg-[var(--paper-card)] hover:border-border min-h-[80px] transition-colors",
-                      targetBlockId === p.id && "border-primary/60",
-                      pasteMode && "animate-paste-glow cursor-copy",
-                    )}
-                  >
-                    {blockLineText && (
-                      <span className="block w-full text-[12px] leading-tight text-[var(--ink-soft)] line-clamp-2">
-                        {blockLineText}
-                      </span>
-                    )}
-                    <span className="flex-1 flex items-center justify-center gap-2">
-                      <Plus className="h-4 w-4" />
-                      <span className="text-sm font-display uppercase tracking-wide">{pasteMode ? "Paste chords" : "Add chords"}</span>
-                    </span>
-                  </button>
-                )}
               </div>
             );
           };
-          const addChordsPlaceholder = (
-            <button
-              ref={addChordsRef}
-              type="button"
-              onClick={() => {
-                let firstBlock = blocks[0];
-                if (!firstBlock) {
-                  addPatternToSection(sectionId);
-                  const fresh = useSongStore.getState().progression.filter(
-                    (p) => (p.sectionId ?? p.id) === sectionId,
-                  );
-                  firstBlock = fresh[0];
-                }
-                if (!firstBlock) return;
-                if (pasteMode) {
-                  onPasteIntoBlock?.(firstBlock.id);
-                } else {
-                  onPickerOpen(firstBlock.id, 0);
-                }
-              }}
-              className={cn(
-                "w-full rounded-lg border-2 border-dashed border-border/60 bg-[var(--paper-card)]/40 flex items-center justify-center gap-2 text-muted-foreground hover:text-foreground hover:bg-[var(--paper-card)] hover:border-border min-h-[80px] transition-colors",
-                pasteMode && "animate-paste-glow cursor-copy",
-              )}
-            >
-              <Plus className="h-4 w-4" />
-              <span className="text-sm font-display uppercase tracking-wide">{pasteMode ? "Paste chords" : "Add chords"}</span>
-            </button>
-          );
-          const addBlockRow = (
-            <div className="flex items-stretch gap-2 mt-3">
-              <button
-                type="button"
-                onClick={() => {
-                  addPatternToSection(sectionId);
-                  const freshBlocks = useSongStore.getState().progression.filter(
-                    (p) => (p.sectionId ?? p.id) === sectionId,
-                  );
-                  const newBlock = freshBlocks[freshBlocks.length - 1];
-                  if (newBlock) onAddNewBlockRequest?.(sectionId, newBlock.id);
-                }}
-                style={{ width: "40%" }}
-                className="mr-auto rounded-lg border-2 border-dashed border-border/50 bg-[var(--paper-card)]/40 flex items-center justify-center gap-2 text-muted-foreground hover:text-foreground hover:bg-[var(--paper-card)] hover:border-border/80 min-h-[40px] transition-colors py-1.5"
-              >
-                <Plus className="h-4 w-4" />
-                <span className="text-xs font-display uppercase tracking-wide">Add block</span>
-              </button>
-            </div>
-          );
-          if (!sectionHasChords && !sectionHasLyrics) {
-            return (
-              <div>
-                {addChordsPlaceholder}
-              </div>
-            );
-          }
           return (
             <div>
               <div className="flex flex-wrap items-start gap-3">
                 {blocks.map((p, i) => renderBlock(p, i))}
               </div>
-              {addBlockRow}
               <div className="mt-3 grid grid-cols-2 items-start gap-2">
                 {spiceBlock && (
                   <SpiceDropdown

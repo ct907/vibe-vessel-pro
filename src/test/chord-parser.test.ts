@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { COMMON_QUALITIES, parseChord, QUALITY_FAMILY, commonQualitiesByFamily } from "@/lib/music/chords";
+import { COMMON_QUALITIES, parseChord, parseNashvilleInput, QUALITY_FAMILY, commonQualitiesByFamily } from "@/lib/music/chords";
 
 describe("parseChord — Phase 1.5 extended qualities", () => {
   it("parses power chord", () => {
@@ -65,5 +65,26 @@ describe("COMMON_QUALITIES — picker vocabulary", () => {
   });
   it("first family is Major (ordering invariant)", () => {
     expect(commonQualitiesByFamily()[0].family).toBe("major");
+  });
+});
+
+describe("Nashville numbers with a chord suffix", () => {
+  const n = (s: string) => parseNashvilleInput(s, "C", "maj")?.map((c) => `${c.display}:${c.quality}`) ?? null;
+  it("2m7 is the minor 7th on degree 2, 5M9 the major 9th on degree 5", () => {
+    expect(n("2m7")).toEqual(["Dm7:min7"]);
+    expect(n("5M9")).toEqual(["Gmaj9:maj9"]);
+  });
+  it("overrides the scale's quality and mixes with plain degrees", () => {
+    expect(n("2 5 1M7")).toEqual(["Dm:min", "G:maj", "Cmaj7:maj7"]);
+    expect(n("4sus2 5 7 6m9")).toEqual(["Fsus2:sus2", "G:maj", "Bdim:dim", "Am9:min9"]);
+    expect(n("1 5 6m 4")).toEqual(["C:maj", "G:maj", "Am:min", "F:maj"]);
+  });
+  it("accepts x.5 with a suffix and keeps plain number runs working", () => {
+    expect(n("1.5dim7")).toEqual(["C#dim7:dim7"]);
+    expect(n("251")).toEqual(["Dm:min", "G:maj", "C:maj"]);
+  });
+  it("rejects unknown suffixes and out-of-range degrees", () => {
+    expect(n("2zz")).toBeNull();
+    expect(n("8m7")).toBeNull();
   });
 });

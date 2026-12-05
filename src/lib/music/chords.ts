@@ -404,8 +404,10 @@ export function nashvilleLadder(keyRoot: string, mode: Mode): DegreeChord[] {
 /**
  * Parse a Nashville-number string ("251", "2 5 1", "2.5 1") into ChordSymbols
  * using the current key's ladder. x.5 tokens resolve to a major chord 1 semitone
- * above scale degree x (chromatic passing chord). Returns null if the input is
- * not in Nashville-number format or contains an out-of-range degree.
+ * above scale degree x (chromatic passing chord). A degree can carry a chord
+ * suffix, space-separated from the next ("2m7", "5M9 1maj7"): the suffix sets the
+ * quality in place of the scale's. Returns null if the input is not in
+ * Nashville-number format or contains an out-of-range degree.
  */
 export function parseNashvilleInput(
   input: string,
@@ -414,11 +416,30 @@ export function parseNashvilleInput(
 ): ChordSymbol[] | null {
   const trimmed = input.trim();
   if (!trimmed) return null;
-  // Must start with a digit and contain only digits, spaces, and dots.
-  if (!/^[\d][\d\s.]*$/.test(trimmed)) return null;
-
   const ladder = nashvilleLadder(keyRoot, keyMode);
   const useFlat = keyRoot.includes("b") || ["F", "Bb", "Eb", "Ab", "Db", "Gb"].includes(keyRoot);
+
+  if (/(?:^|\s)[1-9](?:\.5)?[A-Za-z#+°øΔ]/.test(trimmed)) {
+    const out: ChordSymbol[] = [];
+    for (const token of trimmed.split(/\s+/)) {
+      const m = token.match(/^([1-9])(\.5)?([A-Za-z#+°øΔ0-9()]*)$/);
+      if (!m) return null;
+      const deg = parseInt(m[1], 10);
+      if (deg > ladder.length) return null;
+      const base = ladder[deg - 1].chord;
+      const root = m[2] ? pcToName((rootToPc(base.root) + 1) % 12, useFlat) : base.root;
+      const suffix = m[3];
+      if (!suffix) { out.push(m[2] ? { root, quality: "maj", display: root } : { ...base }); continue; }
+      if (!QUALITY_MAP.some(([re]) => re.test(suffix))) return null;
+      const parsed = parseChord(root + suffix);
+      if (!parsed) return null;
+      out.push(parsed);
+    }
+    return out;
+  }
+
+  // Must start with a digit and contain only digits, spaces, and dots.
+  if (!/^[\d][\d\s.]*$/.test(trimmed)) return null;
 
   let tokens: string[];
   if (trimmed.includes(" ")) {
