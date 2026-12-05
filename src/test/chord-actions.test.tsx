@@ -51,22 +51,22 @@ describe("contextual chord actions", () => {
     expect(labels).toEqual(["Record voice", "Edit section", "Add section"]);
   });
 
-  it("tapping a chord opens the one chord toolbar, with Edit and Spice", () => {
-    const [id] = renderWithChords("C");
+  it("tapping a chord opens the one chord toolbar, and the focused line offers Edit chord and Spice", () => {
+    const [id] = renderWithChords("C", "G");
     expect(screen.queryByRole("toolbar", { name: "Chord actions" })).toBeNull();
     expect(useUIStore.getState().toolbarExpanded).toBe(false);
     fireEvent.click(chipButton(id));
     expect(useUIStore.getState().toolbarExpanded).toBe(true);
     expect(screen.queryByRole("toolbar", { name: "Chord actions" })).toBeNull();
-    expect(screen.getByRole("button", { name: /^Edit/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Edit chord" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Spice" })).toBeEnabled();
   });
 
-  it("Spice asks the active chord's line to open its sheet", () => {
-    const [id] = renderWithChords("C");
+  it("the focused line's Spice opens its sheet", () => {
+    const [id] = renderWithChords("C", "G");
     fireEvent.click(chipButton(id));
     fireEvent.click(screen.getByRole("button", { name: "Spice" }));
-    expect(useUIStore.getState().spiceLineId).toBeNull();
+    expect(screen.getByText("Add Spice")).toBeInTheDocument();
   });
 
   it("multi-select from the toolbar counts picked chords, and closing leaves multi-select", () => {

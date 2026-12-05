@@ -1219,7 +1219,7 @@ export function TrackTimeline() {
                                   width: widthPx,
                                   background: track.color,
                                   boxShadow: isSel
-                                    ? "0 0 0 2px var(--paper), 0 0 0 4px var(--primary), 0 1px 4px rgba(61,43,26,0.18)"
+                                    ? "0 0 0 2px var(--paper), 0 0 0 4px var(--primary), 0 0 0 8px var(--primary-halo), 0 1px 4px rgba(61,43,26,0.18)"
                                     : "0 1px 4px rgba(61,43,26,0.18)",
                                   zIndex: isSel ? 3 : 1,
                                 }}
