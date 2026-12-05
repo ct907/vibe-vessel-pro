@@ -702,7 +702,7 @@ function PatternBlock({
                                 className={cn(
                                   "rounded-md border border-black/10 flex flex-col items-center justify-center px-1 select-none transition-colors hover:opacity-90 cursor-pointer w-full",
                                   colors.className,
-                                  isActive && "ring-2 ring-primary ring-offset-2 ring-offset-card scale-[1.02]",
+                                  isActive && "ring-2 ring-primary ring-offset-2 ring-offset-card scale-[1.04] shadow-[0_0_0_6px_var(--primary-halo)]",
                                   isSelected && !isActive && "ring-2 ring-[var(--primary-strong)] ring-offset-1 ring-offset-card",
                                 )}
                                 style={{
@@ -925,6 +925,8 @@ interface SectionGroupProps {
   addChordsRef?: React.RefObject<HTMLButtonElement | null>;
   focusedBlockId: string | null;
   onFocusBlock: (patternId: string) => void;
+  focusedSectionId: string | null;
+  onFocusSection: (sectionId: string) => void;
   firstBlockRef?: React.RefObject<HTMLDivElement | null>;
   firstSpiceButtonRef?: React.RefObject<HTMLButtonElement | null>;
   firstSpiceHeaderRef?: React.RefObject<HTMLDivElement | null>;
@@ -958,6 +960,8 @@ function SectionGroup({
   addChordsRef,
   focusedBlockId,
   onFocusBlock,
+  focusedSectionId,
+  onFocusSection,
   firstBlockRef,
   firstSpiceButtonRef,
   firstSpiceHeaderRef,
@@ -979,6 +983,7 @@ function SectionGroup({
   const { theme } = useTheme();
   const [customRenameOpen, setCustomRenameOpen] = useState(false);
   const [soundOpen, setSoundOpen] = useState(false);
+  const sectionFocused = focusedSectionId === sectionId || blocks.some((b) => b.id === focusedBlockId) || !!(activeChordId && section?.chords.some((c) => c.id === activeChordId));
   const defaultBars = useDefaultsStore((d) => d.defaultPatternBars);
   const barsPerLine = section?.barsPerLine ?? defaultBars;
   const setSectionBarsPerLine = useSongStore((s) => s.setSectionBarsPerLine);
@@ -1027,8 +1032,10 @@ function SectionGroup({
     <div
       ref={cardRef}
       data-section-id={sectionId}
+      data-active-section={sectionFocused ? "" : undefined}
+      onClick={() => onFocusSection(sectionId)}
       style={{ ...sectionTintStyle(section?.color, theme === "dark" ? 0.175 : 0.35), backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)" }}
-      className={cn("noise-texture-surface rounded-xl px-2 py-4 space-y-3 transition-shadow data-[drop-target]:ring-2 data-[drop-target]:ring-[color:var(--primary)]")}
+      className={cn("noise-texture-surface rounded-xl px-2 py-4 space-y-3 transition-shadow data-[active-section]:ring-2 data-[active-section]:ring-[color:var(--active-section-ring)] data-[drop-target]:ring-2 data-[drop-target]:ring-[color:var(--primary)]")}
     >
       {/* Section header — Notes sits in its row on desktop, a second row on mobile */}
       <div
@@ -1952,17 +1959,22 @@ export function ProgressionsTab({ onSwitchTab: _onSwitchTab, showOnboarding = tr
   }, [targetBlockId]);
 
   const [focusedBlockId, setFocusedBlockId] = useState<string | null>(null);
+  const [focusedSectionId, setFocusedSectionId] = useState<string | null>(null);
   useEffect(() => {
-    if (!focusedBlockId) return;
+    if (!focusedBlockId && !focusedSectionId) return;
     const onPointerDown = (e: PointerEvent) => {
       if (useUIStore.getState().focusedEditorOpen) return;
       const t = e.target as HTMLElement | null;
-      if (t?.closest('[data-pattern-block],[data-chord-keep],[role="dialog"],[role="listbox"],[role="menu"],[data-radix-popper-content-wrapper]')) return;
+      if (t?.closest('[data-section-id],[data-chord-keep],[role="dialog"],[role="listbox"],[role="menu"],[data-radix-popper-content-wrapper]')) {
+        if (!t.closest('[data-pattern-block]')) setFocusedBlockId(null);
+        return;
+      }
       setFocusedBlockId(null);
+      setFocusedSectionId(null);
     };
     document.addEventListener("pointerdown", onPointerDown, true);
     return () => document.removeEventListener("pointerdown", onPointerDown, true);
-  }, [focusedBlockId]);
+  }, [focusedBlockId, focusedSectionId]);
 
   const handleChordClick = (_patternId: string, chordId: string) => {
     // Tapping a chord selects it and opens the chord toolbar; its Edit opens the editor.
@@ -2145,6 +2157,8 @@ export function ProgressionsTab({ onSwitchTab: _onSwitchTab, showOnboarding = tr
           addChordsRef={i === 0 ? addChordsRef : undefined}
           focusedBlockId={focusedBlockId}
           onFocusBlock={setFocusedBlockId}
+          focusedSectionId={focusedSectionId}
+          onFocusSection={setFocusedSectionId}
           firstBlockRef={i === 0 ? firstBlockRef : undefined}
           firstSpiceButtonRef={i === 0 ? spiceButtonRef : undefined}
           firstSpiceHeaderRef={i === 0 ? spiceHeaderRef : undefined}
