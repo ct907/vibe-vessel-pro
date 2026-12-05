@@ -174,6 +174,7 @@ export function ChordChip({
     : {
         ...colors.style,
         border: selected ? `2px solid ${strokeColor}` : "2px solid transparent",
+        boxShadow: selected ? "0 0 0 5px var(--primary-halo)" : undefined,
         transition: "border-color 120ms ease",
       };
 

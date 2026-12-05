@@ -429,6 +429,7 @@ function LineRow({
 
   // Task 5: borders become visible when a chord in this line is selected.
   const hasActiveChordInLine = lineChords.some((c) => c.id === activeChordId);
+  const lineFocused = !!(isFocused || chordFocused || hasActiveChordInLine) && !selecting;
   const setChordTextPos = useSongStore((st) => st.setChordTextPos);
   const chordRowRef = useRef<HTMLDivElement>(null);
   const dragStartRef = useRef<{ id: string; x0: number; moved: boolean } | null>(null);
@@ -507,6 +508,7 @@ function LineRow({
           : active
           ? "relative rounded-md ring-2 ring-primary/40 bg-paper px-2 -mx-2"
           : "relative",
+        lineFocused && !active && "rounded-md ring-1 ring-primary/40",
         // Chord-overflow continuation rows are a visual wrap of the line above,
         // not (yet) their own line — mark them so the single-block view reads
         // correctly. Typing a lyric promotes the row into a real line.
@@ -901,6 +903,35 @@ function LineRow({
       </div>
       <div aria-hidden="true" style={{ height: 1, background: "var(--cocoa)" }} />
       </>)}
+      {lineFocused && !line._isChordOverflow && (lineChords.length >= 2 || hasActiveChordInLine) && (
+        <div className="mt-1.5 mb-1 flex items-center gap-2" onMouseDown={(e) => e.preventDefault()}>
+          {lineChords.length >= 2 && lineBlock && (
+            <button
+              type="button"
+              onClick={() => setSpiceOpen(true)}
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-sm font-display font-semibold"
+              style={{ background: "var(--paper-shade)" }}
+            >
+              <Sparkles className="h-4 w-4" style={{ color: "var(--primary)" }} />
+              Spice
+            </button>
+          )}
+          {hasActiveChordInLine && (
+            <button
+              type="button"
+              onClick={() => {
+                const a = lineChords.find((c) => c.id === activeChordId);
+                if (a) { onSetActiveChordId(null); onPickerOpen(line.id, a.slotIndex ?? 0, a.id); }
+              }}
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-sm font-display font-semibold"
+              style={{ background: "var(--paper-shade)" }}
+            >
+              <Pencil className="h-4 w-4" style={{ color: "var(--primary)" }} />
+              Edit chord
+            </button>
+          )}
+        </div>
+      )}
       {movingLines && !lineSelected && !(lineSel && lineSel.ids.includes(line.id)) && (
         <MoveDropZone label="Drop here" onDrop={() => dropSelectedLines(sectionId, line.id)} />
       )}
