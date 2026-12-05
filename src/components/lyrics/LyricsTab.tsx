@@ -2984,15 +2984,6 @@ export function LyricsTab({ onSwitchTab, showOnboarding = true }: LyricsTabProps
           <FloatingChordToolbar
             mode="lyrics"
             hideTrigger
-            onEditChord={() => {
-              if (!activeCtx) return;
-              const slot = activeCtx.anchor.slotIndex ?? 0;
-              setActiveChordId(null);
-              openPicker(activeCtx.sectionId, activeCtx.lineId, slot, activeCtx.anchor.id);
-            }}
-            onSpice={() => {
-              if (activeCtx) useUIStore.getState().setSpiceLineId(activeCtx.lineId);
-            }}
             activeChord={
               activeCtx
                 ? {
