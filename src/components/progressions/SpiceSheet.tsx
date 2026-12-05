@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import type { RefObject } from "react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
 import { useSongStore, getSectionDisplayName, getPatternChordsViaSSOT, type PatternBlock } from "@/store/song";
 import {
@@ -11,7 +12,7 @@ import {
 } from "@/lib/music/vibes";
 import { ensureAudio, playProgression, stopProgression, type ScheduledChord } from "@/lib/music/audio";
 import { ChordChip } from "@/components/chord/ChordChip";
-import { Play, Square, Check, X } from "lucide-react";
+import { Play, Square, Check, ChevronDown, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -21,11 +22,17 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   pattern: PatternBlock;
-  blockIndex: number;
+  /** Only the bottom-sheet form shows it, in its header. */
+  blockIndex?: number;
   activeChordId: string | null;
   onAuditionChange?: (chords: ChordSymbol[] | null) => void;
   onVariationApplied?: () => void;
   headerRef?: RefObject<HTMLDivElement | null>;
+  triggerRef?: RefObject<HTMLButtonElement | null>;
+}
+
+interface SheetProps extends Props {
+  blockIndex: number;
 }
 
 const Stars = ({ n }: { n: 1 | 2 | 3 }) => (
@@ -35,7 +42,11 @@ const Stars = ({ n }: { n: 1 | 2 | 3 }) => (
   </span>
 );
 
-export function SpiceSheet({ open, onOpenChange, pattern, blockIndex, activeChordId, onAuditionChange, onVariationApplied, headerRef }: Props) {
+/** Spice for one line. The Chords view shows it as a dropdown under the block (the trigger shows the chosen vibe); the Lyrics view opens it as a bottom sheet. */
+export const SpiceDropdown = (p: Props) => <SpiceView {...p} />;
+export const SpiceSheet = (p: SheetProps) => <SpiceView {...p} asSheet />;
+
+function SpiceView({ open, onOpenChange, pattern, blockIndex = 0, activeChordId, onAuditionChange, onVariationApplied, headerRef, triggerRef, asSheet }: Props & { asSheet?: boolean }) {
   const meta = useSongStore((s) => s.meta);
   const replacePatternChords = useSongStore((s) => s.replacePatternChords);
   const removePatternChordsBatch = useSongStore((s) => s.removePatternChordsBatch);
@@ -44,8 +55,7 @@ export function SpiceSheet({ open, onOpenChange, pattern, blockIndex, activeChor
     s.sections.find((sec) => sec.id === (pattern.sectionId ?? pattern.id)),
   );
   const sections = useSongStore((s) => s.sections);
-  const sectionId = pattern.sectionId ?? pattern.id;
-  const sectionLabel = ownerSection ? getSectionDisplayName(sections, sectionId) : "Section";
+  const sectionLabel = ownerSection ? getSectionDisplayName(sections, ownerSection.id) : "Section";
 
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [playingStep, setPlayingStep] = useState<number | null>(null);
@@ -171,11 +181,6 @@ export function SpiceSheet({ open, onOpenChange, pattern, blockIndex, activeChor
     });
   };
 
-  const handleClose = () => {
-    stopPreview();
-    onOpenChange(false);
-  };
-
   const renderCard = (s: VibeSuggestion) => {
     const isPlaying = playingId === s.id;
     return (
@@ -239,57 +244,21 @@ export function SpiceSheet({ open, onOpenChange, pattern, blockIndex, activeChor
     );
   };
 
-  return (
-    <Sheet
-      open={open}
-      onOpenChange={(v) => {
-        if (!v) stopPreview();
-        onOpenChange(v);
-      }}
-    >
-      <SheetContent
-        side="bottom"
-        className="rounded-t-2xl overflow-hidden flex flex-col p-0 [&>button[type=button]]:hidden"
-        style={{ background: "var(--paper)", maxHeight: "90vh", height: "90vh" }}
-      >
-        {/* Header */}
-        <div
-          ref={headerRef}
-          className="flex items-center gap-3 px-4 pt-4 pb-3 sticky top-0 z-10"
-          style={{ background: "var(--paper)" }}
-        >
-          <button
-            type="button"
-            onClick={handleClose}
-            className="h-8 w-8 inline-flex items-center justify-center rounded-full transition-colors hover:bg-accent shrink-0"
-            aria-label="Close"
-          >
-            <X className="h-4 w-4" />
-          </button>
-          <div className="min-w-0 flex-1">
-            <div className="text-[10px] uppercase tracking-[0.18em] font-semibold text-muted-foreground truncate">
-              {sectionLabel} · Line {blockIndex + 1}
-            </div>
-            <div className="font-display text-lg font-semibold leading-tight">Add Spice</div>
-          </div>
-          <button
-            type="button"
-            onClick={handleClose}
-            className="btn-sculpt-amber inline-flex items-center gap-1 rounded-full px-4 h-9 text-sm font-display font-semibold shrink-0"
-          >
-            Done <span aria-hidden>💪</span>
-          </button>
-        </div>
+  const handleClose = () => {
+    stopPreview();
+    onOpenChange(false);
+  };
 
-        {/* Vibe chips — always shown */}
-        <div className="px-4 pb-3 flex flex-wrap gap-2">
+  const body = (
+    <>
+        <div className="px-3 pb-2 flex flex-wrap gap-2">
           {VIBES.map((v) => (
             <button
               key={v.id}
               type="button"
               onClick={() => { setVibe(v.id); setStarFilter(null); }}
               className={cn(
-                "h-9 px-3 rounded-full text-sm font-display font-semibold inline-flex items-center gap-1.5 transition-colors",
+                "h-8 px-3 rounded-full text-sm font-display font-semibold inline-flex items-center gap-1.5 transition-colors",
                 vibe === v.id ? "btn-sculpt-amber" : "btn-sculpt-cream",
               )}
             >
@@ -299,9 +268,8 @@ export function SpiceSheet({ open, onOpenChange, pattern, blockIndex, activeChor
           ))}
         </div>
 
-        {/* Star filter — only after a vibe is picked */}
         {vibe && suggestions.length > 0 && (
-          <div className="px-4 pb-3 flex gap-2">
+          <div className="px-3 pb-2 flex gap-2">
             {([null, 1, 2, 3] as const).map((n) => (
               <button
                 key={String(n)}
@@ -318,26 +286,80 @@ export function SpiceSheet({ open, onOpenChange, pattern, blockIndex, activeChor
           </div>
         )}
 
-        {/* Scrollable card list */}
-        <div className="flex-1 overflow-y-auto px-4 pb-8 space-y-3">
+        <div className="px-3 pb-3 space-y-2">
           {focusedIndex >= 0 && vibe && (
             <div className="text-[11px] text-muted-foreground italic">
               Spicing chord {focusedIndex + 1} of {sortedChords.length}.
             </div>
           )}
-          {!vibe ? (
-            <p className="text-sm text-muted-foreground text-center pt-6">
-              Pick a vibe to get started.
-            </p>
-          ) : shown.length === 0 ? (
+          {vibe && shown.length === 0 && (
             <div className="rounded-md border border-dashed border-border bg-muted/30 px-3 py-6 text-xs text-muted-foreground text-center">
               No suggestions for this progression right now.
             </div>
-          ) : (
-            shown.map(renderCard)
           )}
+          {vibe && shown.map(renderCard)}
         </div>
-      </SheetContent>
-    </Sheet>
+    </>
+  );
+
+  if (asSheet) {
+    return (
+      <Sheet open={open} onOpenChange={(v) => { if (!v) stopPreview(); onOpenChange(v); }}>
+        <SheetContent
+          side="bottom"
+          className="rounded-t-2xl overflow-y-auto flex flex-col p-0 [&>button[type=button]]:hidden"
+          style={{ background: "var(--paper)", maxHeight: "90vh", height: "90vh" }}
+        >
+          <div className="flex items-center gap-3 px-4 pt-4 pb-3 sticky top-0 z-10" style={{ background: "var(--paper)" }}>
+            <button type="button" onClick={handleClose} className="h-8 w-8 inline-flex items-center justify-center rounded-full transition-colors hover:bg-accent shrink-0" aria-label="Close">
+              <X className="h-4 w-4" />
+            </button>
+            <div className="min-w-0 flex-1">
+              <div className="text-[10px] uppercase tracking-[0.18em] font-semibold text-muted-foreground truncate">{sectionLabel} · Line {blockIndex + 1}</div>
+              <div className="font-display text-lg font-semibold leading-tight">Add Spice</div>
+            </div>
+            <button type="button" onClick={handleClose} className="btn-sculpt-amber inline-flex items-center gap-1 rounded-full px-4 h-9 text-sm font-display font-semibold shrink-0">
+              Done <span aria-hidden>💪</span>
+            </button>
+          </div>
+          {body}
+        </SheetContent>
+      </Sheet>
+    );
+  }
+
+  if (sortedChords.length < 2) return null;
+  const vibeDef = VIBES.find((v) => v.id === vibe);
+
+  return (
+    <Collapsible
+      open={open}
+      onOpenChange={(v) => {
+        if (!v) stopPreview();
+        onOpenChange(v);
+      }}
+      className="mt-3 rounded-lg"
+      style={{ background: "var(--paper-shade)" }}
+    >
+      <CollapsibleTrigger asChild>
+        <button
+          ref={triggerRef}
+          type="button"
+          onClick={(e) => e.stopPropagation()}
+          className="flex w-full items-center gap-2 px-3 h-10 text-left"
+          aria-label="Add spice"
+        >
+          <Sparkles className="h-4 w-4 shrink-0" style={{ color: "var(--primary)" }} />
+          <span className="text-[11px] uppercase tracking-wide font-semibold text-muted-foreground shrink-0">Spice</span>
+          <span className={cn("min-w-0 flex-1 truncate text-sm", !vibeDef && "text-muted-foreground")}>
+            {vibeDef ? `${vibeDef.emoji} ${vibeDef.label}` : "Pick a vibe"}
+          </span>
+          <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
+        </button>
+      </CollapsibleTrigger>
+      <CollapsibleContent ref={headerRef}>
+        {body}
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
