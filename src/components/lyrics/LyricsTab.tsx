@@ -631,6 +631,7 @@ function LineRow({
                       return;
                     }
                     onSetActiveChordId(activeChordId === anchor.id ? null : anchor.id);
+                    useUIStore.getState().setActiveSectionId(sectionId);
                   }}
                   onLongPress={() => {
                     onSetActiveChordId(null);
