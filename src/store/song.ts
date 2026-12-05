@@ -100,6 +100,8 @@ export interface Section {
   chords: SectionChord[];
   /** This section's own time signature; undefined = the song's. */
   timeSig?: { beatsPerBar: number; beatUnit: number };
+  /** Bars a line holds before added chords flow onto a new line; undefined = the Defaults page's pattern length. */
+  barsPerLine?: number;
   /** Where each lyric-row chord sits over its line's text (character offset), by chord id. Missing = spread over the words. */
   chordTextPos?: Record<string, number>;
   /** Optional notes/comment for this section. */
@@ -435,6 +437,13 @@ export interface SongState {
   movePatternChordsToSlot: (patternId: string, chordIds: string[], slotIndex: number) => void;
   /** Slot-based: insert a brand-new chord into a specific slot (left-packed). */
   addChordToPatternSlot: (patternId: string, chord: ChordSymbol, slotIndex: number, lengthBeatsOverride?: number, lyricless?: boolean) => void;
+  /**
+   * Adds chords after a line's last chord. When the line is full (its lock, else the section's bars per
+   * line), the next chord goes onto the following line if that has no chords yet, else onto a new line.
+   * Returns where the next chord would go.
+   */
+  addChordsFlowing: (patternId: string, chords: ChordSymbol[], lengthBeatsOverride?: number) => { patternId: string; slotIndex: number } | null;
+  setSectionBarsPerLine: (sectionId: string, bars: number | null) => void;
   /** Append a fresh empty pattern block to a section. Returns its id. */
   addPatternToSection: (sectionId: string) => string;
   /** Reorder a pattern block within its section (Phase 3 / Item 3). */
@@ -3701,6 +3710,11 @@ export const useSongStore = create<SongState>((rawSet, get) => {
   // pattern with room / a fresh continuation block), placed at slotIndex
   // within the pattern's chord order.
   addChordToPatternSlot: (patternId, chord, slotIndex, lengthBeatsOverride, _lyricless) => {
+    const own = get().progression.find((p) => p.id === patternId);
+    if (own && slotIndex >= own.chords.length) {
+      get().addChordsFlowing(patternId, [chord], lengthBeatsOverride);
+      return;
+    }
     const lockTarget = get().progression.find((p) => p.id === patternId);
     if (patternRejectsAdd(lockTarget, lengthBeatsOverride ?? getDefaults().defaultChordLengthBeats)) {
       toast.warning(LOCKED_BLOCK_FULL_MSG);
@@ -3967,6 +3981,84 @@ export const useSongStore = create<SongState>((rawSet, get) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     return ({ sections: nextSections, progression: workingProgression, [SSOT_MODE]: true } as any);
   }),
+
+  setSectionBarsPerLine: (sectionId, bars) => {
+    pushHistory(get);
+    set((s) => ({
+      sections: s.sections.map((sec) => (sec.id === sectionId ? { ...sec, barsPerLine: bars == null ? undefined : Math.max(1, Math.min(32, Math.round(bars))) } : sec)),
+    }));
+  },
+
+  addChordsFlowing: (patternId, chords, lengthBeatsOverride) => {
+    const start = get();
+    const target = start.progression.find((p) => p.id === patternId);
+    const sec0 = target && start.sections.find((x) => x.id === (target.sectionId ?? target.id));
+    if (!target || !sec0 || !chords.length) return null;
+    pushHistory(get);
+    const len = Math.max(0.5, lengthBeatsOverride ?? getDefaults().defaultChordLengthBeats);
+    const barsPerLine = sec0.barsPerLine ?? getDefaults().defaultPatternBars;
+    let lastLineId = "";
+    set((s) => {
+      const sec = s.sections.find((x) => x.id === sec0.id)!;
+      const blocks = s.progression.filter((p) => (p.sectionId ?? p.id) === sec.id);
+      const blockOf = (lineId: string) => blocks.find((b) => b.lineId === lineId);
+      const rows = sec.lines.filter((l) => !l._isChordOverflow);
+      const lines = [...sec.lines];
+      let ci = Math.max(0, rows.findIndex((l) => blockOf(l.id)?.id === patternId));
+      if (rows[ci] && blockOf(rows[ci].id)?.id !== patternId) ci = Math.max(0, blocks.findIndex((b) => b.id === patternId));
+      const bpb = target.beatsPerBar;
+      const used = new Map<string, number>();
+      const lastSlot = new Map<string, number>();
+      for (const c of sec.chords) {
+        const lp = c.lyricsPlacement;
+        if (!lp) continue;
+        used.set(lp.lineId, (used.get(lp.lineId) ?? 0) + (c.progressionPlacement?.lengthBeats ?? len));
+        lastSlot.set(lp.lineId, Math.max(lastSlot.get(lp.lineId) ?? -2, lp.slotIndex));
+      }
+      const capOf = (lineId: string) => {
+        const b = blockOf(lineId);
+        return b?.lockedBeats != null ? Math.max(b.beatsPerBar, b.lockedBeats) : barsPerLine * (b?.beatsPerBar ?? bpb);
+      };
+      const added: SectionChord[] = [];
+      let line = rows[ci];
+      for (const chord of chords) {
+        const full = (l: LyricLine) => (used.get(l.id) ?? 0) > 0 && (used.get(l.id) ?? 0) + len > capOf(l.id) + 1e-9;
+        while (line && full(line)) {
+          const next = rows[ci + 1];
+          if (next) {
+            line = next;
+          } else {
+            const fresh = initialLine();
+            let at = lines.findIndex((l) => l.id === line!.id) + 1;
+            while (lines[at]?._isChordOverflow) at++;
+            lines.splice(at, 0, fresh);
+            rows.push(fresh);
+            line = fresh;
+          }
+          ci++;
+        }
+        if (!line) break;
+        const slot = Math.min(CHORD_ROW_SLOTS - 1, (lastSlot.get(line.id) ?? -2) + 2);
+        lastSlot.set(line.id, slot);
+        used.set(line.id, (used.get(line.id) ?? 0) + len);
+        added.push({
+          id: nanoid(),
+          chord,
+          lyricsPlacement: { lineId: line.id, slotIndex: slot },
+          progressionPlacement: { patternId: blockOf(line.id)?.id ?? "", startBeat: 0, lengthBeats: len },
+        });
+      }
+      lastLineId = line?.id ?? "";
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return ({
+        sections: s.sections.map((x) => (x.id === sec.id ? { ...x, lines, chords: [...x.chords, ...added] } : x)),
+        [SSOT_MODE]: true,
+      } as any);
+    });
+    const after = get();
+    const block = after.progression.find((p) => p.lineId === lastLineId);
+    return block ? { patternId: block.id, slotIndex: block.chords.length } : null;
+  },
 
   addPatternToSection: (sectionId) => {
     const newId = nanoid();
