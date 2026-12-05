@@ -30,6 +30,8 @@ interface Props {
   headerRef?: RefObject<HTMLDivElement | null>;
   triggerRef?: RefObject<HTMLButtonElement | null>;
   className?: string;
+  /** Panel only; the caller supplies the button that opens it. */
+  hideTrigger?: boolean;
 }
 
 interface SheetProps extends Props {
@@ -47,7 +49,7 @@ const Stars = ({ n }: { n: 1 | 2 | 3 }) => (
 export const SpiceDropdown = (p: Props) => <SpiceView {...p} />;
 export const SpiceSheet = (p: SheetProps) => <SpiceView {...p} asSheet />;
 
-function SpiceView({ open, onOpenChange, pattern, blockIndex = 0, activeChordId, onAuditionChange, onVariationApplied, headerRef, triggerRef, className, asSheet }: Props & { asSheet?: boolean }) {
+function SpiceView({ open, onOpenChange, pattern, blockIndex = 0, activeChordId, onAuditionChange, onVariationApplied, headerRef, triggerRef, className, hideTrigger, asSheet }: Props & { asSheet?: boolean }) {
   const meta = useSongStore((s) => s.meta);
   const replacePatternChords = useSongStore((s) => s.replacePatternChords);
   const removePatternChordsBatch = useSongStore((s) => s.removePatternChordsBatch);
@@ -342,7 +344,7 @@ function SpiceView({ open, onOpenChange, pattern, blockIndex = 0, activeChordId,
       className={cn("rounded-lg", className)}
       style={{ background: "var(--paper-shade)" }}
     >
-      <CollapsibleTrigger asChild>
+      {!hideTrigger && <CollapsibleTrigger asChild>
         <button
           ref={triggerRef}
           type="button"
@@ -357,7 +359,7 @@ function SpiceView({ open, onOpenChange, pattern, blockIndex = 0, activeChordId,
           </span>
           <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
         </button>
-      </CollapsibleTrigger>
+      </CollapsibleTrigger>}
       <CollapsibleContent ref={headerRef}>
         {body}
       </CollapsibleContent>
