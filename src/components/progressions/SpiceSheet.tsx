@@ -29,6 +29,7 @@ interface Props {
   onVariationApplied?: () => void;
   headerRef?: RefObject<HTMLDivElement | null>;
   triggerRef?: RefObject<HTMLButtonElement | null>;
+  className?: string;
 }
 
 interface SheetProps extends Props {
@@ -46,7 +47,7 @@ const Stars = ({ n }: { n: 1 | 2 | 3 }) => (
 export const SpiceDropdown = (p: Props) => <SpiceView {...p} />;
 export const SpiceSheet = (p: SheetProps) => <SpiceView {...p} asSheet />;
 
-function SpiceView({ open, onOpenChange, pattern, blockIndex = 0, activeChordId, onAuditionChange, onVariationApplied, headerRef, triggerRef, asSheet }: Props & { asSheet?: boolean }) {
+function SpiceView({ open, onOpenChange, pattern, blockIndex = 0, activeChordId, onAuditionChange, onVariationApplied, headerRef, triggerRef, className, asSheet }: Props & { asSheet?: boolean }) {
   const meta = useSongStore((s) => s.meta);
   const replacePatternChords = useSongStore((s) => s.replacePatternChords);
   const removePatternChordsBatch = useSongStore((s) => s.removePatternChordsBatch);
@@ -338,7 +339,7 @@ function SpiceView({ open, onOpenChange, pattern, blockIndex = 0, activeChordId,
         if (!v) stopPreview();
         onOpenChange(v);
       }}
-      className="mt-3 rounded-lg"
+      className={cn("rounded-lg", className)}
       style={{ background: "var(--paper-shade)" }}
     >
       <CollapsibleTrigger asChild>
@@ -350,9 +351,9 @@ function SpiceView({ open, onOpenChange, pattern, blockIndex = 0, activeChordId,
           aria-label="Add spice"
         >
           <Sparkles className="h-4 w-4 shrink-0" style={{ color: "var(--primary)" }} />
-          <span className="text-[11px] uppercase tracking-wide font-semibold text-muted-foreground shrink-0">Spice</span>
-          <span className={cn("min-w-0 flex-1 truncate text-sm", !vibeDef && "text-muted-foreground")}>
-            {vibeDef ? `${vibeDef.emoji} ${vibeDef.label}` : "Pick a vibe"}
+          <span className="min-w-0 flex-1 truncate text-sm">
+            <span className="text-[11px] uppercase tracking-wide font-semibold text-muted-foreground">Spice</span>
+            {vibeDef && <span className="ml-1.5">{vibeDef.emoji}</span>}
           </span>
           <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
         </button>
