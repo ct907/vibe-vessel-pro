@@ -422,7 +422,7 @@ export function ChordPickerSheet({ open, onOpenChange, initialChord, onPick, onP
 
           {!query.trim() && !showInKey && (
             <p className="text-sm text-muted-foreground">
-              Type a root letter (A–G) for variations, or a full chord like <code className="font-mono-chord">Fmaj7</code>. Or type Nashville numbers like <code className="font-mono-chord">2 5 1</code>.
+              Type a root letter (A–G) for variations, or a full chord like <code className="font-mono-chord">Fmaj7</code>. Or type Nashville numbers like <code className="font-mono-chord">2 5 1</code>, with a suffix like <code className="font-mono-chord">2m7</code> or <code className="font-mono-chord">5M9</code>.
             </p>
           )}
 
