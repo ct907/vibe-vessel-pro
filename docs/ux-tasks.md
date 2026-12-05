@@ -191,3 +191,4 @@ Spec for E1: `docs/data-model-spec.md` (draft; see its "Built" note for what shi
 | 2026-12-04 | E1: saved format v4 (one record per chord, grid per line); in-memory projections stay; pre-v4 copies kept and restorable |
 | 2026-12-04 | D1: no syllable placement; a chord can sit before the first word or after the last word of a line |
 | 2026-12-04 | Section colour tints at twice the chroma (light and dark); header fills unchanged |
+| 2026-12-05 | Chords view: Spice is a dropdown under each line's chord block, and each section has Pad, Bass and Drums dropdowns under its blocks; each shows its current setting and opens to the controls. Lyrics view keeps the Spice sheet; the section Sound sheet remains for Lyrics view |

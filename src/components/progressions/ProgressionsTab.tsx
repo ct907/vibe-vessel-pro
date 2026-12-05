@@ -6,7 +6,7 @@ import { ChordPickerSheet } from "@/components/chord/ChordPickerSheet";
 import { FocusedChordEditor } from "@/components/lyrics/FocusedChordEditor";
 import { JamCanvas } from "@/components/chord/JamCanvas";
 import { FloatingChordToolbar } from "@/components/chord/FloatingChordToolbar";
-import { SpiceSheet } from "@/components/progressions/SpiceSheet";
+import { SpiceDropdown } from "@/components/progressions/SpiceSheet";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,7 +50,6 @@ import {
   Pencil,
   ListMusic,
   KeyRound,
-  Sparkles,
   Play,
   Square,
   Scissors,
@@ -69,7 +68,7 @@ import { SectionDragHandle } from "@/components/section/SectionDragHandle";
 import { SectionAudioStrip } from "@/components/section/SectionAudioStrip";
 import { sectionTintStyle, SectionColorPicker, SECTION_COLOR_KEYS } from "@/components/section/SectionColorPicker";
 import { KeyChangeSticker } from "@/components/section/KeyChangeSticker";
-import { SectionSoundSheet } from "@/components/sound/SectionSoundSheet";
+import { SectionSoundDropdowns } from "@/components/sound/SectionSoundSheet";
 import { SoundPanel } from "@/components/sound/SoundPanel";
 import { useSoundStore, SOUND_PRESETS, type SoundPreset } from "@/store/sound";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -451,24 +450,6 @@ function PatternBlock({
           </PopoverContent>
         </Popover>
         <div className="ml-auto flex items-center gap-1">
-          {sortedChords.length >= 2 && (
-            <button
-              ref={spiceButtonRef}
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                const next = !spiceOpen;
-                setSpiceOpen(next);
-                if (!next) setPreviewingSpiceChords(null);
-              }}
-              className="inline-flex items-center justify-center h-8 w-8 rounded-md transition-colors"
-              style={{ background: "var(--paper-shade)", color: spiceOpen ? "var(--primary-strong)" : undefined }}
-              aria-label="Add spice"
-              title="Add spice"
-            >
-              <Sparkles className="h-4 w-4" style={{ color: "var(--primary)" }} />
-            </button>
-          )}
           {(canCrop || isCropped) && (
             <button
               type="button"
@@ -837,11 +818,11 @@ function PatternBlock({
           })()}
       </div>
 
-      <SpiceSheet
+      <SpiceDropdown
         open={spiceOpen}
         onOpenChange={setSpiceOpen}
+        triggerRef={spiceButtonRef}
         pattern={pattern}
-        blockIndex={blockIndex}
         activeChordId={activeChordId}
         onAuditionChange={setPreviewingSpiceChords}
         onVariationApplied={onVariationApplied}
@@ -930,7 +911,6 @@ function SectionGroup({
   const { theme } = useTheme();
   const [customRenameOpen, setCustomRenameOpen] = useState(false);
   const [pendingKeyChange, setPendingKeyChange] = useState(false);
-  const [soundOpen, setSoundOpen] = useState(false);
   const effectiveOffsets = useMemo(() => computeEffectiveOffsets(allSections), [allSections]);
   const effectiveOffset = effectiveOffsets[index] ?? 0;
   const isFirstSection = index === 0;
@@ -1116,10 +1096,6 @@ function SectionGroup({
                     <KeyRound className="h-4 w-4" /> Add Key Change
                   </DropdownMenuItem>
                 )}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => setSoundOpen(true)}>
-                  <SlidersHorizontal className="h-4 w-4" /> Sound for this section…
-                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <div className="px-2 py-1.5">
                   <p className="text-xs text-muted-foreground mb-1.5">Section color</p>
@@ -1324,6 +1300,7 @@ function SectionGroup({
                 {blocks.map((p, i) => renderBlock(p, i))}
               </div>
               {addBlockRow}
+              <SectionSoundDropdowns sectionId={sectionId} />
             </div>
           );
         })()}
@@ -1359,7 +1336,6 @@ function SectionGroup({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <SectionSoundSheet sectionId={sectionId} label={section?.label ?? ""} open={soundOpen} onOpenChange={setSoundOpen} />
     </div>
   );
 }
