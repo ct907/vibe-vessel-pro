@@ -49,6 +49,7 @@ import {
   ListChecks,
   Music2,
   Pencil,
+  Sparkles,
   ListMusic,
   KeyRound,
   Play,
@@ -179,6 +180,13 @@ interface PatternProps {
   blockRef?: React.RefObject<HTMLDivElement | null>;
   onChordClick: (patternId: string, chordId: string) => void;
   addButtonRef?: React.RefObject<HTMLButtonElement | null>;
+  /** Tapping the block (or one of its chords) focuses it; a focused block shows its Spice and Edit chord buttons. */
+  focused: boolean;
+  onFocusBlock: (patternId: string) => void;
+  spiceButtonRef?: React.RefObject<HTMLButtonElement | null>;
+  spiceHeaderRef?: React.RefObject<HTMLDivElement | null>;
+  onVariationApplied?: () => void;
+  onSpiceOpenChange?: (open: boolean) => void;
 }
 
 function formatBeats(n: number) {
@@ -217,6 +225,12 @@ function PatternBlock({
   blockRef: blockRefProp,
   onChordClick,
   addButtonRef,
+  focused,
+  onFocusBlock,
+  spiceButtonRef,
+  spiceHeaderRef,
+  onVariationApplied,
+  onSpiceOpenChange,
 }: PatternProps) {
   const {
     setPatternLock,
@@ -229,6 +243,8 @@ function PatternBlock({
     bulkSetChordOctave,
   } = useSongStore();
   
+  const [spiceOpen, setSpiceOpen] = useState(false);
+  useEffect(() => { onSpiceOpenChange?.(spiceOpen); }, [spiceOpen, onSpiceOpenChange]);
   const setFocusedPattern = usePlaybackStore((s) => s.setFocusedPattern);
   const playbackCurrent = usePlaybackStore((s) => s.current);
   const isPlaying = usePlaybackStore((s) => s.isPlaying);
@@ -366,7 +382,8 @@ function PatternBlock({
     <div
       ref={(el) => { (blockRef as React.MutableRefObject<HTMLDivElement | null>).current = el; if (blockRefProp) (blockRefProp as React.MutableRefObject<HTMLDivElement | null>).current = el; }}
       data-pattern-block={pattern.id}
-      className={cn("rounded-lg p-3 transition-shadow", targeted && "ring-2 ring-primary/60")}
+      onClick={() => onFocusBlock(pattern.id)}
+      className={cn("rounded-lg p-3 transition-shadow", (targeted || focused || !!activeChordInThisBlock) && "ring-2 ring-primary/60")}
       style={{
         background: "var(--paper-card)",
         boxShadow:
@@ -830,6 +847,52 @@ function PatternBlock({
       </button>
       </div>
 
+      {(focused || !!activeChordInThisBlock) && (
+        <div data-chord-keep className="mt-2 flex items-center gap-2">
+          {sortedChords.length >= 2 && (
+            <button
+              ref={spiceButtonRef}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setSpiceOpen((o) => !o);
+              }}
+              aria-pressed={spiceOpen}
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md text-sm font-display font-semibold"
+              style={{ background: "var(--paper-shade)", color: spiceOpen ? "var(--primary-strong)" : "var(--ink)" }}
+            >
+              <Sparkles className="h-4 w-4" style={{ color: "var(--primary)" }} />
+              Spice
+            </button>
+          )}
+          {activeChordInThisBlock && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onEditChordOpen(pattern.id, activeChordInThisBlock.id);
+              }}
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md text-sm font-display font-semibold"
+              style={{ background: "var(--paper-shade)" }}
+            >
+              <Pencil className="h-4 w-4" style={{ color: "var(--primary)" }} />
+              Edit chord
+            </button>
+          )}
+        </div>
+      )}
+
+      <SpiceDropdown
+        hideTrigger
+        open={spiceOpen && (focused || !!activeChordInThisBlock)}
+        onOpenChange={setSpiceOpen}
+        className="mt-2"
+        headerRef={spiceHeaderRef}
+        pattern={pattern}
+        activeChordId={activeChordId}
+        onVariationApplied={onVariationApplied}
+      />
+
     </div>
   );
 }
@@ -860,6 +923,8 @@ interface SectionGroupProps {
   onAddNewBlockRequest?: (sectionId: string, patternId: string) => void;
   onChordClick: (patternId: string, chordId: string) => void;
   addChordsRef?: React.RefObject<HTMLButtonElement | null>;
+  focusedBlockId: string | null;
+  onFocusBlock: (patternId: string) => void;
   firstBlockRef?: React.RefObject<HTMLDivElement | null>;
   firstSpiceButtonRef?: React.RefObject<HTMLButtonElement | null>;
   firstSpiceHeaderRef?: React.RefObject<HTMLDivElement | null>;
@@ -891,6 +956,8 @@ function SectionGroup({
   onAddNewBlockRequest,
   onChordClick,
   addChordsRef,
+  focusedBlockId,
+  onFocusBlock,
   firstBlockRef,
   firstSpiceButtonRef,
   firstSpiceHeaderRef,
@@ -911,16 +978,10 @@ function SectionGroup({
   const canDeleteSection = totalSections > 1;
   const { theme } = useTheme();
   const [customRenameOpen, setCustomRenameOpen] = useState(false);
-  const [tool, setTool] = useState<"spice" | "sound" | null>(null);
+  const [soundOpen, setSoundOpen] = useState(false);
   const defaultBars = useDefaultsStore((d) => d.defaultPatternBars);
   const barsPerLine = section?.barsPerLine ?? defaultBars;
   const setSectionBarsPerLine = useSongStore((s) => s.setSectionBarsPerLine);
-  // Spice works on one line: the one holding the selected chord, else the first line with two or more chords.
-  const spiceBlock = (() => {
-    if (!section) return undefined;
-    const spiceable = blocks.filter((b) => getPatternChordsViaSSOT(section, b).length >= 2);
-    return spiceable.find((b) => getPatternChordsViaSSOT(section, b).some((c) => c.id === activeChordId)) ?? spiceable[0];
-  })();
   const [pendingKeyChange, setPendingKeyChange] = useState(false);
   const effectiveOffsets = useMemo(() => computeEffectiveOffsets(allSections), [allSections]);
   const effectiveOffset = effectiveOffsets[index] ?? 0;
@@ -1232,6 +1293,12 @@ function SectionGroup({
                     effectiveOffset={effectiveOffset}
                     blockRef={i === 0 ? firstBlockRef : undefined}
                     addButtonRef={i === 0 ? addChordsRef : undefined}
+                    focused={focusedBlockId === p.id}
+                    onFocusBlock={onFocusBlock}
+                    spiceButtonRef={i === 0 ? firstSpiceButtonRef : undefined}
+                    spiceHeaderRef={i === 0 ? firstSpiceHeaderRef : undefined}
+                    onVariationApplied={i === 0 ? onFirstBlockVariationApplied : undefined}
+                    onSpiceOpenChange={i === 0 ? onFirstSpiceOpenChange : undefined}
                   />
               </div>
             );
@@ -1241,26 +1308,12 @@ function SectionGroup({
               <div className="flex flex-wrap items-start gap-3">
                 {blocks.map((p, i) => renderBlock(p, i))}
               </div>
-              <div className="mt-3 grid grid-cols-2 items-start gap-2">
-                {spiceBlock && (
-                  <SpiceDropdown
-                    open={tool === "spice"}
-                    onOpenChange={(o) => { setTool(o ? "spice" : null); onFirstSpiceOpenChange?.(o); }}
-                    className={tool === "spice" ? "col-span-2" : "col-span-1"}
-                    triggerRef={firstSpiceButtonRef}
-                    headerRef={firstSpiceHeaderRef}
-                    pattern={spiceBlock}
-                    activeChordId={activeChordId}
-                    onVariationApplied={onFirstBlockVariationApplied}
-                  />
-                )}
-                <SectionSoundDropdowns
-                  sectionId={sectionId}
-                  open={tool === "sound"}
-                  onOpenChange={(o) => setTool(o ? "sound" : null)}
-                  className={cn(tool === "sound" || !spiceBlock ? "col-span-2" : "col-span-1")}
-                />
-              </div>
+              <SectionSoundDropdowns
+                sectionId={sectionId}
+                open={soundOpen}
+                onOpenChange={setSoundOpen}
+                className="mt-3"
+              />
             </div>
           );
         })()}
@@ -1898,6 +1951,19 @@ export function ProgressionsTab({ onSwitchTab: _onSwitchTab, showOnboarding = tr
     return () => document.removeEventListener("pointerdown", onPointerDown, true);
   }, [targetBlockId]);
 
+  const [focusedBlockId, setFocusedBlockId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!focusedBlockId) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (useUIStore.getState().focusedEditorOpen) return;
+      const t = e.target as HTMLElement | null;
+      if (t?.closest('[data-pattern-block],[data-chord-keep],[role="dialog"],[role="listbox"],[role="menu"],[data-radix-popper-content-wrapper]')) return;
+      setFocusedBlockId(null);
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => document.removeEventListener("pointerdown", onPointerDown, true);
+  }, [focusedBlockId]);
+
   const handleChordClick = (_patternId: string, chordId: string) => {
     // Tapping a chord selects it and opens the chord toolbar; its Edit opens the editor.
     if (activeChordId === chordId) {
@@ -2077,6 +2143,8 @@ export function ProgressionsTab({ onSwitchTab: _onSwitchTab, showOnboarding = tr
           pasteMode={pasteMode}
           onPasteIntoBlock={handlePasteIntoBlock}
           addChordsRef={i === 0 ? addChordsRef : undefined}
+          focusedBlockId={focusedBlockId}
+          onFocusBlock={setFocusedBlockId}
           firstBlockRef={i === 0 ? firstBlockRef : undefined}
           firstSpiceButtonRef={i === 0 ? spiceButtonRef : undefined}
           firstSpiceHeaderRef={i === 0 ? spiceHeaderRef : undefined}
@@ -2379,9 +2447,6 @@ export function ProgressionsTab({ onSwitchTab: _onSwitchTab, showOnboarding = tr
       <FloatingChordToolbar
         mode="progression"
         hideTrigger
-        onEditChord={() => {
-          if (activeChordId && toolbarContext.activePatternId) openChordEditor(toolbarContext.activePatternId, activeChordId);
-        }}
         activeChord={toolbarContext.activeChordData}
         selectedCount={multiSelected.size}
         selectedOctaves={toolbarContext.selectedOctaves}
