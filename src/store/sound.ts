@@ -168,6 +168,8 @@ export interface DrumSettings {
   lanes?: Partial<Record<DrumLane, LaneEnergy>>;
   /** A groove edited in the step editor; replaces the genre's lanes. */
   custom?: LanePattern;
+  /** Per-step hit strength for an edited groove: one digit 1..9 per step, "." follows the step's level. */
+  stepVelocity?: LanePattern;
 }
 
 export const DEFAULT_DRUMS: DrumSettings = { kit: "acoustic", genre: "popRock", energy: 0.5 };

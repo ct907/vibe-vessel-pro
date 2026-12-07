@@ -473,7 +473,7 @@ export function DrumControls({ drums, onChange: setDrums }: { drums: DrumSetting
     <div className="space-y-3">
       <Row label="Groove" value={drums.custom ? "edited" : undefined}>
         <div className="flex items-center gap-2">
-          <Select value={genre} onValueChange={(v) => setDrums({ genre: v as DrumGenre, custom: undefined })}>
+          <Select value={genre} onValueChange={(v) => setDrums({ genre: v as DrumGenre, custom: undefined, stepVelocity: undefined })}>
             <SelectTrigger className="h-9 flex-1"><SelectValue /></SelectTrigger>
             <SelectContent>
               {genres.map((g) => <SelectItem key={g.id} value={g.id}>{g.label}</SelectItem>)}

@@ -324,6 +324,7 @@ export function drumHits(span: SectionSpan, d: DrumSettings, meter: Meter): Play
       if (!pattern) continue;
       const laneIdx = DRUM_LANES.indexOf(lane);
       const energy = d.lanes?.[lane];
+      const stepVel = d.custom ? d.stepVelocity?.[lane] : undefined;
       for (let step = 0; ; step++) {
         const beat = block.startBeat + step * stepBeats;
         if (beat >= blockEnd - 1e-6) break;
@@ -335,6 +336,8 @@ export function drumHits(span: SectionSpan, d: DrumSettings, meter: Meter): Play
         if (level > laneDensity) continue;
         const laneVelocity = Math.max(0, Math.min(1, velocity + shift * 0.4));
         const inBar = step % perBar;
+        const set = Number(stepVel?.[step % pattern.length]) || 0;
+        const base = set ? set / 9 : LEVEL_VELOCITY[level];
         let at = beat;
         if (swing?.unit === 16 && inBar % 2 === 1) at += swing.amount * stepBeats;
         if (swing?.unit === 8 && inBar % 4 === 2) at += swing.amount * 2 * stepBeats;
@@ -344,7 +347,7 @@ export function drumHits(span: SectionSpan, d: DrumSettings, meter: Meter): Play
           midi: laneIdx,
           startBeat: at,
           lengthBeats: 0,
-          velocity: Math.min(1, LEVEL_VELOCITY[level] * (0.45 + 0.55 * laneVelocity) * (inBar === 0 ? 1 : 0.92) * human),
+          velocity: Math.min(1, base * (0.45 + 0.55 * laneVelocity) * (inBar === 0 ? 1 : 0.92) * human),
           sound: d.kit,
         });
       }

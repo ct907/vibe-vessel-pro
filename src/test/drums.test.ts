@@ -135,3 +135,13 @@ describe("drum kits", () => {
     expect(renderLane("808", "snare", 22050)).toEqual(renderLane("808", "snare", 22050));
   });
 });
+
+describe("step velocity", () => {
+  it("an edited groove plays each step at its own velocity", () => {
+    const custom = { kick: "1.1....." + ".".repeat(8) };
+    const stepVelocity = { kick: "9.2....." + ".".repeat(8) };
+    const hits = lane(drumHits(span(4), drums({ custom, stepVelocity, energy: 1 }), fourFour), "kick");
+    expect(hits).toHaveLength(2);
+    expect(hits[0].velocity).toBeGreaterThan(hits[1].velocity * 2);
+  });
+});
