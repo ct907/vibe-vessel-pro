@@ -120,6 +120,13 @@ export interface PartMix {
 export type BassSound = "sub" | "analog" | "electric" | "acid";
 export type BassPattern = "hold" | "pulse" | "rootFifth" | "octave" | "approach" | "followKick";
 
+/** One row of the bass sheet: semitones from the chord's root (null = rest), length in steps, velocity 1..9. */
+export interface BassStep {
+  n: number | null;
+  len: number;
+  vel: number;
+}
+
 export interface BassSettings {
   sound: BassSound;
   pattern: BassPattern;
@@ -127,6 +134,8 @@ export interface BassSettings {
   rate: BassRepeat;
   /** 0..1 macro; the sound defines what it does. */
   tone: number;
+  /** An edited bar of steps; repeats from every chord change and replaces the pattern. */
+  custom?: BassStep[];
 }
 
 export const BASS_SOUNDS: { value: BassSound; label: string; toneLabel: string }[] = [

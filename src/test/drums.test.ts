@@ -145,3 +145,15 @@ describe("step velocity", () => {
     expect(hits[0].velocity).toBeGreaterThan(hits[1].velocity * 2);
   });
 });
+
+describe("bass sheet", () => {
+  it("repeats the edited bar from the chord change with each step's note, length and velocity", () => {
+    const ev = { chord: parseChord("C")!, startBeat: 0, lengthBeats: 4 };
+    const custom = [{ n: 0, len: 2, vel: 9 }, { n: null, len: 1, vel: 7 }, { n: 7, len: 1, vel: 3 }, { n: null, len: 1, vel: 7 }];
+    const notes = bassNotes(ev, undefined, { ...DEFAULT_BASS, custom }, [], 0.5);
+    expect(notes.map((n) => n.startBeat)).toEqual([0, 1, 2, 3]);
+    expect(notes[1].midi - notes[0].midi).toBe(7);
+    expect(notes[0].lengthBeats).toBe(1);
+    expect(notes[0].velocity).toBeGreaterThan(notes[1].velocity);
+  });
+});
