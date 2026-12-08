@@ -1,13 +1,13 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { DRUM_LANES, GROOVE_BY_ID, LANE_LABELS, grooveLanes, stepsPerBar, type DrumLane, type LanePattern } from "@/lib/music/grooves";
 import { drumDensity } from "@/lib/music/arrangement";
-import { previewDrums } from "@/lib/music/audio";
+import { startDrumSolo } from "@/lib/music/audio";
 import { useSongStore } from "@/store/song";
 import type { DrumSettings, LaneShape } from "@/store/sound";
-import { Minus, Play, RotateCcw, TrendingDown, TrendingUp } from "lucide-react";
+import { Minus, Play, RotateCcw, Square, TrendingDown, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const LEVEL_VEL = [0, 9, 7, 6, 4];
@@ -33,6 +33,10 @@ export function DrumStepEditor({ drums, onChange, open, onOpenChange }: {
   const [openLane, setOpenLane] = useState<DrumLane | null>(null);
   const [bar, setBar] = useState(0);
   const [sel, setSel] = useState<{ lane: DrumLane; i: number } | null>(null);
+  const [playStep, setPlayStep] = useState(-1);
+  const stopRef = useRef<(() => void) | null>(null);
+  const drumsRef = useRef(drums);
+  drumsRef.current = drums;
   const perBar = stepsPerBar(beatsPerBar, beatUnit);
   const perBeat = 16 / beatUnit;
   const lanes: LanePattern = drums.custom ?? grooveLanes(drums.genre, beatsPerBar, beatUnit).lanes;
@@ -82,6 +86,27 @@ export function DrumStepEditor({ drums, onChange, open, onOpenChange }: {
     onChange({ lanes: { ...drums.lanes, [lane]: { ...laneEnergy(lane), ...patch } } });
   // What a lane plays mid-section, for fading out the steps Energy leaves out.
   const laneDensity = (lane: DrumLane) => Math.max(0, Math.min(4, density + Math.round(laneEnergy(lane).offset * 2)));
+  const toggleSolo = async () => {
+    if (stopRef.current) {
+      stopRef.current();
+      stopRef.current = null;
+      return;
+    }
+    const stepBeats = beatUnit / 16;
+    const stop = await startDrumSolo(() => drumsRef.current, bars, (beat) => setPlayStep(beat < 0 ? -1 : Math.floor(beat / stepBeats + 1e-6)));
+    stopRef.current = stop;
+  };
+  useEffect(() => {
+    if (playStep >= 0) setBar(Math.floor(playStep / perBar));
+  }, [playStep, perBar]);
+  useEffect(() => {
+    if (!open && stopRef.current) {
+      stopRef.current();
+      stopRef.current = null;
+    }
+  }, [open]);
+  useEffect(() => () => stopRef.current?.(), []);
+  const playing = playStep >= 0;
   const ordered = [...DRUM_LANES].sort((a, b) => Number(!lanes[a]) - Number(!lanes[b]));
 
   return (
@@ -90,8 +115,8 @@ export function DrumStepEditor({ drums, onChange, open, onOpenChange }: {
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2">
             Groove
-            <Button size="icon" variant="outline" className="h-8 w-8" onClick={() => void previewDrums(drums)} aria-label="Preview groove">
-              <Play className="h-4 w-4" />
+            <Button size="icon" variant="outline" className="h-8 w-8" onClick={() => void toggleSolo()} aria-label={playing ? "Stop groove" : "Play groove on its own"}>
+              {playing ? <Square className="h-4 w-4" /> : <Play className="h-4 w-4" />}
             </Button>
           </SheetTitle>
           <SheetDescription>
@@ -118,7 +143,14 @@ export function DrumStepEditor({ drums, onChange, open, onOpenChange }: {
         )}
 
         <div className="mt-4 -mx-1 overflow-x-auto pb-2">
-          <div className="inline-flex min-w-full flex-col gap-1 px-1">
+          <div className="relative inline-flex min-w-full flex-col gap-1 px-1">
+            {playing && playStep >= shownBar * perBar && playStep < (shownBar + 1) * perBar && (
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-y-0 z-20 w-7 rounded-md border-2 border-foreground bg-foreground/10"
+                style={{ left: `calc(0.25rem + 4.5rem + 0.25rem + ${playStep % perBar} * 2rem + ${Math.floor((playStep % perBar) / perBeat)} * 0.25rem)` }}
+              />
+            )}
             {ordered.map((lane) => {
               const steps = stepsOf(lane).slice(shownBar * perBar, (shownBar + 1) * perBar);
               const e = laneEnergy(lane);

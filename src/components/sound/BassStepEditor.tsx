@@ -1,19 +1,21 @@
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { stepsPerBar } from "@/lib/music/grooves";
 import { BASS_STEP_BEATS } from "@/lib/music/arrangement";
-import { previewBass } from "@/lib/music/audio";
+import { startBassSolo } from "@/lib/music/audio";
+import { parseChord, pcToName, rootToPc } from "@/lib/music/chords";
 import { useSongStore } from "@/store/song";
 import type { BassSettings, BassStep } from "@/store/sound";
-import { Play, RotateCcw } from "lucide-react";
+import { Play, RotateCcw, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const LOW = -7;
 const HIGH = 12;
 const ROWS = Array.from({ length: HIGH - LOW + 1 }, (_, i) => HIGH - i);
-const NAMES: Record<number, string> = { 0: "R", 3: "m3", 4: "M3", 5: "4", 7: "5", 10: "b7", 11: "7", 12: "8" };
-const noteName = (n: number | null) => (n == null ? "" : n < 0 ? `${NAMES[n + 12] ?? n}↓` : NAMES[n] ?? String(n));
+/** Semitones from the root → Nashville number, with .5 for the notes between (b2 = 1.5, b3 = 2.5, #4 = 4.5 …). Below the root is negative: -6 is a minor third down. */
+const UP = ["1", "1.5", "2", "2.5", "3", "4", "4.5", "5", "5.5", "6", "6.5", "7", "8"];
+const degree = (n: number) => (n >= 0 ? UP[n] : `-${UP[n + 12]}`);
 const NEW_VEL = 7;
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -44,6 +46,39 @@ export function BassStepEditor({ bass, onChange, open, onOpenChange }: {
   const perBar = stepsPerBar(beatsPerBar, beatUnit);
   const perBeat = 16 / beatUnit;
   const [sel, setSel] = useState(0);
+  const progression = useSongStore((s) => s.progression);
+  const keyRoot = useSongStore((s) => s.meta.keyRoot);
+  const roots = useMemo(() => {
+    const seen = new Map<number, string>();
+    for (const b of progression) for (const c of b.chords) if (!seen.has(rootToPc(c.chord.root))) seen.set(rootToPc(c.chord.root), c.chord.root);
+    return seen.size ? [...seen.values()] : [keyRoot];
+  }, [progression, keyRoot]);
+  const [ctxRoot, setCtxRoot] = useState<string | null>(null);
+  const root = ctxRoot && roots.includes(ctxRoot) ? ctxRoot : roots[0];
+  const rootPc = rootToPc(root);
+  const flat = root.includes("b") || root === "F";
+  const nameOf = (n: number) => pcToName(rootPc + n, flat);
+  const [playStep, setPlayStep] = useState(-1);
+  const stopRef = useRef<(() => void) | null>(null);
+  const bassRef = useRef(bass);
+  bassRef.current = bass;
+  const toggleSolo = async () => {
+    if (stopRef.current) {
+      stopRef.current();
+      stopRef.current = null;
+      return;
+    }
+    const chord = parseChord(root)!;
+    stopRef.current = await startBassSolo(() => bassRef.current, chord, (beat) => setPlayStep(beat < 0 ? -1 : Math.floor(beat / (beatUnit / 16) + 1e-6)));
+  };
+  useEffect(() => {
+    if (!open && stopRef.current) {
+      stopRef.current();
+      stopRef.current = null;
+    }
+  }, [open]);
+  useEffect(() => () => stopRef.current?.(), []);
+  const playing = playStep >= 0;
   const steps = bass.custom ?? fromPreset(bass, perBar, beatUnit / 16);
   const set = (i: number, patch: Partial<BassStep>) => {
     const next = steps.map((s, k) => (k === i ? { ...s, ...patch } : s));
@@ -58,21 +93,47 @@ export function BassStepEditor({ bass, onChange, open, onOpenChange }: {
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2">
             Bass line
-            <Button size="icon" variant="outline" className="h-8 w-8" onClick={() => void previewBass(bass.sound)} aria-label="Preview bass">
-              <Play className="h-4 w-4" />
+            <Button size="icon" variant="outline" className="h-8 w-8" onClick={() => void toggleSolo()} aria-label={playing ? "Stop bass" : "Play bass on its own"}>
+              {playing ? <Square className="h-4 w-4" /> : <Play className="h-4 w-4" />}
             </Button>
           </SheetTitle>
           <SheetDescription>
-            One bar that repeats from every chord change. Note is semitones from the chord's root (0 = root, 7 = fifth, 12 = octave); length is in steps; velocity is 1–9. Tap the roll or type in the sheet.
+            One bar that repeats from every chord change. Note is semitones from the chord's root (0 = root, 7 = fifth, 12 = octave), shown as the note name and its Nashville number (.5 is a semitone between; a minus is below the root). Length is in steps; velocity is 1–9. Tap the roll or type in the sheet.
           </SheetDescription>
         </SheetHeader>
 
-        <div className="mt-4 overflow-x-auto pb-2" aria-label="Piano roll">
-          <div className="inline-grid gap-px rounded-md border border-border bg-border" style={{ gridTemplateColumns: `1.75rem repeat(${perBar}, 1.5rem)` }}>
+        {roots.length > 1 && (
+          <div className="mt-3 flex flex-wrap items-center gap-1" role="radiogroup" aria-label="Show notes for chord">
+            <span className="mr-1 text-xs text-muted-foreground">Notes for</span>
+            {roots.map((r) => (
+              <button
+                key={r}
+                type="button"
+                role="radio"
+                aria-checked={r === root}
+                onClick={() => setCtxRoot(r)}
+                className={cn("h-7 rounded-md border border-border px-2 text-xs font-mono-chord", r === root ? "ring-2 ring-primary bg-accent font-semibold" : "hover:bg-accent")}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="relative mt-4 overflow-x-auto pb-2" aria-label="Piano roll">
+          <div className="relative inline-grid gap-px rounded-md border border-border bg-border" style={{ gridTemplateColumns: `4rem repeat(${perBar}, 1.5rem)` }}>
+            {playing && (
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-y-0 z-10 w-6 rounded-sm border-2 border-foreground bg-foreground/10"
+                style={{ left: `calc(4rem + 1px + ${playStep} * (1.5rem + 1px))` }}
+              />
+            )}
             {ROWS.map((n) => (
               <div key={n} className="contents">
-                <div className={cn("flex h-4 items-center justify-end bg-paper-shade pr-1 text-[9px] text-muted-foreground", n === 0 && "font-semibold text-primary")}>
-                  {n === 0 || NAMES[n] ? NAMES[n] : ""}
+                <div className={cn("flex h-4 items-center justify-between gap-1 bg-paper-shade px-1 text-[9px] leading-none text-muted-foreground", n === 0 && "font-semibold text-primary")}>
+                  <span>{nameOf(n)}</span>
+                  <span className="tabular-nums">{degree(n)}</span>
                 </div>
                 {steps.map((s, i) => {
                   const on = s.n === n;
@@ -117,12 +178,12 @@ export function BassStepEditor({ bass, onChange, open, onOpenChange }: {
               className={cn(
                 "grid grid-cols-[2.5rem_1fr_4rem_4rem_4rem] items-center border-t border-border px-2",
                 i % perBeat === 0 && "border-t-foreground/20",
-                sel === i && "bg-accent",
+                (playing ? playStep === i : sel === i) && "bg-accent",
                 covered[i] && "text-muted-foreground",
               )}
             >
               <span className="text-xs text-muted-foreground">{String(i + 1).padStart(2, "0")}</span>
-              <span className="text-xs">{noteName(s.n)}</span>
+              <span className="text-xs">{s.n == null ? "" : `${nameOf(s.n)} · ${degree(s.n)}`}</span>
               {(["n", "len", "vel"] as const).map((key) => (
                 <input
                   key={key}
