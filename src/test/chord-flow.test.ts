@@ -53,3 +53,20 @@ describe("adding chords flows onto new lines by bars per line", () => {
     expect(lineCounts()).toEqual([2, 1]);
   });
 });
+
+describe("sound layer clips", () => {
+  it("fill a part across a section, and duplicating the section copies its clips", () => {
+    const st = useSongStore.getState();
+    const sec = st.sections[0];
+    const line = sec.lines[0].id;
+    st.setLayerClips(sec.id, line, "drums", [{ start: 0, len: 2 }, { start: 3, len: 1 }]);
+    useSongStore.getState().fillLayer("bass", "all");
+    const after = useSongStore.getState().sections[0];
+    expect(after.layerClips?.[line]?.bass?.length).toBe(1);
+    const copyId = useSongStore.getState().duplicateSection(sec.id)!;
+    const copy = useSongStore.getState().sections.find((s) => s.id === copyId)!;
+    expect(copy.layerClips?.[copy.lines[0].id]?.drums).toEqual([{ start: 0, len: 2 }, { start: 3, len: 1 }]);
+    useSongStore.getState().fillLayer("drums", "follow", sec.id);
+    expect(useSongStore.getState().sections[0].layerClips?.[line]?.drums).toBeUndefined();
+  });
+});

@@ -102,6 +102,12 @@ export interface Section {
   timeSig?: { beatsPerBar: number; beatUnit: number };
   /** Bars a line holds before added chords flow onto a new line; undefined = the Defaults page's pattern length. */
   barsPerLine?: number;
+  /**
+   * Sound layers drawn as clips under each line's chords (Chords view), by line id.
+   * A part with clips plays only inside them, even when the part is off for the
+   * section; a part without clips follows the section's on/off for the whole line.
+   */
+  layerClips?: Record<string, Partial<Record<LayerPart, LayerClip[]>>>;
   /** Where each lyric-row chord sits over its line's text (character offset), by chord id. Missing = spread over the words. */
   chordTextPos?: Record<string, number>;
   /** Optional notes/comment for this section. */
@@ -120,6 +126,13 @@ export interface Section {
    * model). 0 explicitly resets to song key.
    */
   keyChangeRootOffset?: number;
+}
+
+export type LayerPart = "pad" | "bass" | "drums";
+/** A run of bars inside one line, counted from the line's first bar. */
+export interface LayerClip {
+  start: number;
+  len: number;
 }
 
 export interface PatternChord {
@@ -347,6 +360,8 @@ export interface SongState {
   noteLyricCaret: (sectionId: string, lineId: string, caret: number) => void;
   setChordRowLen: (sectionId: string, id: string, len: number) => void;
   upsertChordAt: (sectionId: string, lineId: string, col: number, chord: ChordSymbol, anchorId?: string) => void;
+  /** Swap the chord symbol of a placed chord (any view), keeping its place, length and octave. */
+  setChordSymbol: (chordId: string, chord: ChordSymbol) => void;
   removeChordAnchor: (sectionId: string, lineId: string, anchorId: string) => void;
   removeChordAnchorsBatch: (sectionId: string, lineId: string, anchorIds: string[]) => void;
   /** Anchor a progression-only chord to a lyric line (default: first line),
@@ -444,6 +459,10 @@ export interface SongState {
    */
   addChordsFlowing: (patternId: string, chords: ChordSymbol[], lengthBeatsOverride?: number) => { patternId: string; slotIndex: number } | null;
   setSectionBarsPerLine: (sectionId: string, bars: number | null) => void;
+  /** null = the line follows the section's on/off for that part again. */
+  setLayerClips: (sectionId: string, lineId: string, part: LayerPart, clips: LayerClip[] | null) => void;
+  /** One part across a whole section (or the song, with no section id): every line plays it, none does, or each follows its section again. */
+  fillLayer: (part: LayerPart, mode: "all" | "none" | "follow", sectionId?: string) => void;
   /** Append a fresh empty pattern block to a section. Returns its id. */
   addPatternToSection: (sectionId: string) => string;
   /** Reorder a pattern block within its section (Phase 3 / Item 3). */
@@ -1840,6 +1859,9 @@ export const useSongStore = create<SongState>((rawSet, get) => {
       collapsed: src.collapsed,
       lines: newLines,
       chords: [],
+      layerClips: src.layerClips
+        ? Object.fromEntries(src.lines.flatMap((l, i) => (src.layerClips![l.id] ? [[newLines[i].id, structuredClone(src.layerClips![l.id])]] : [])))
+        : undefined,
     };
     const newPatterns: PatternBlock[] = srcPatterns.length
       ? srcPatterns.map((srcPattern, pi) => ({
@@ -2194,6 +2216,25 @@ export const useSongStore = create<SongState>((rawSet, get) => {
 
 
   // Add or replace a chord anchor; mirror to bound pattern block.
+  setChordSymbol: (chordId, chord) => {
+    const owner = get().sections.find((sec) => sec.chords.some((sc) => sc.id === chordId));
+    if (!owner) {
+      const block = get().progression.find((b) => b.chords.some((c) => c.id === chordId));
+      const cur = block?.chords.find((c) => c.id === chordId);
+      if (block && cur) get().updatePatternChord(block.id, chordId, { chord: { ...chord, octave: cur.chord.octave } });
+      return;
+    }
+    pushHistory(get);
+    set((s) => ({
+      sections: s.sections.map((sec) => sec.id !== owner.id ? sec : {
+        ...sec,
+        chords: sec.chords.map((sc) => (sc.id === chordId ? { ...sc, chord: { ...chord, octave: sc.chord.octave } } : sc)),
+      }),
+      [SSOT_MODE]: true,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } as any));
+  },
+
   upsertChordAt: (sectionId, lineId, col, chord, anchorId) => {
     if (anchorId) {
       pushHistory(get);
@@ -3981,6 +4022,39 @@ export const useSongStore = create<SongState>((rawSet, get) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     return ({ sections: nextSections, progression: workingProgression, [SSOT_MODE]: true } as any);
   }),
+
+  setLayerClips: (sectionId, lineId, part, clips) => {
+    pushHistory(get);
+    set((s) => ({
+      sections: s.sections.map((sec) => {
+        if (sec.id !== sectionId) return sec;
+        const line = { ...sec.layerClips?.[lineId] };
+        if (clips) line[part] = [...clips].sort((a, b) => a.start - b.start);
+        else delete line[part];
+        const layerClips = { ...sec.layerClips, [lineId]: line };
+        if (!Object.keys(line).length) delete layerClips[lineId];
+        return { ...sec, layerClips: Object.keys(layerClips).length ? layerClips : undefined };
+      }),
+    }));
+  },
+
+  fillLayer: (part, mode, sectionId) => {
+    pushHistory(get);
+    set((s) => ({
+      sections: s.sections.map((sec) => {
+        if (sectionId && sec.id !== sectionId) return sec;
+        const layerClips = { ...sec.layerClips };
+        for (const block of s.progression.filter((b) => (b.sectionId ?? b.id) === sec.id && b.lineId)) {
+          const line = { ...layerClips[block.lineId!] };
+          if (mode === "follow") delete line[part];
+          else line[part] = mode === "all" ? [{ start: 0, len: Math.max(1, block.bars) }] : [];
+          if (Object.keys(line).length) layerClips[block.lineId!] = line;
+          else delete layerClips[block.lineId!];
+        }
+        return { ...sec, layerClips: Object.keys(layerClips).length ? layerClips : undefined };
+      }),
+    }));
+  },
 
   setSectionBarsPerLine: (sectionId, bars) => {
     pushHistory(get);

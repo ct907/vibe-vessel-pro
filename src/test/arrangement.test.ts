@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { parseChord } from "@/lib/music/chords";
 import {
+  layerRanges,
+  type SectionSpan as SectionSpanLike,
   bassMidi,
   bassNotes,
   buildArrangement,
@@ -192,5 +194,44 @@ describe("sound settings load", () => {
     expect(s.bass.sound).toBe("acid");
     expect(s.mix.bass.on).toBe(false);
     expect(s.mix.pad.volume).toBe(-3);
+  });
+});
+
+describe("sound layer clips", () => {
+  const sectionId = "s";
+  const evs = [{ ...ev("C", 0, 16), sectionId }];
+  const span = (layers?: SectionSpanLike["blocks"][number]["layers"]): SectionSpanLike => ({
+    sectionId, startBeat: 0, lengthBeats: 16, blocks: [{ startBeat: 0, lengthBeats: 16, beatsPerBar: 4, layers }],
+  });
+  const render = (sp: SectionSpanLike, drumsOn: boolean, padOn = true) => renderTrack(
+    { chords: evs, refs: [], sections: [sp], loopBeats: 16 },
+    16,
+    {
+      pad: (_id, force) => (padOn || force ? pad({ pattern: "hold" }) : null),
+      bass: () => null,
+      drums: () => ({ settings: { ...DEFAULT_DRUMS, genre: "popRock" }, on: drumsOn }),
+      meter: fourFour,
+      click: false,
+    },
+  ).notes;
+
+  it("a line without clips follows the section's on/off", () => {
+    expect(layerRanges(span(), "drums", true)).toEqual([[0, 16]]);
+    expect(layerRanges(span(), "drums", false)).toEqual([]);
+  });
+
+  it("split clips leave a bar out, even when the part is off for the section", () => {
+    const sp = span({ drums: [{ start: 0, len: 2 }, { start: 3, len: 1 }] });
+    const hits = render(sp, false).filter((n) => n.part === "drums");
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits.every((h) => h.startBeat < 8 || h.startBeat >= 12)).toBe(true);
+    expect(hits.some((h) => h.startBeat >= 12)).toBe(true);
+  });
+
+  it("a held pad chord is cut around a gap", () => {
+    const sp = span({ pad: [{ start: 0, len: 1 }, { start: 2, len: 2 }] });
+    const padNotesOut = render(sp, false, false).filter((n) => n.part === "pad");
+    const starts = [...new Set(padNotesOut.map((n) => `${n.startBeat}-${n.startBeat + n.lengthBeats}`))];
+    expect(starts).toEqual(["0-4", "8-16"]);
   });
 });

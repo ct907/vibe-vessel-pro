@@ -6,6 +6,7 @@
 import { chordToMidi, rootToPc, transposeChord, type ChordSymbol } from "./chords";
 import { computeEffectiveOffsets } from "./keyChange";
 import { patternPlayBeats, type PatternBlock, type Section } from "@/store/song";
+import type { LayerClip, LayerPart } from "@/store/song";
 import type { ArpRepeat, ArpSettings, BassRepeat, BassSettings, DrumSettings } from "@/store/sound";
 import { DRUM_LANES, grooveLanes, stepsPerBar, type DrumLane } from "./grooves";
 
@@ -29,6 +30,8 @@ export interface BlockSpan {
   startBeat: number;
   lengthBeats: number;
   beatsPerBar: number;
+  /** The line's sound-layer clips, where it has any. */
+  layers?: Partial<Record<LayerPart, LayerClip[]>>;
 }
 
 export interface SectionSpan {
@@ -90,7 +93,7 @@ export function buildArrangement(sections: Section[], progression: PatternBlock[
     for (const p of sectionPatterns) {
       patternOffset.set(p.id, accBeats);
       const len = patternPlayBeats(p);
-      blocks.push({ startBeat: cursorBeat + accBeats, lengthBeats: len, beatsPerBar: p.beatsPerBar });
+      blocks.push({ startBeat: cursorBeat + accBeats, lengthBeats: len, beatsPerBar: p.beatsPerBar, layers: p.lineId ? sec.layerClips?.[p.lineId] : undefined });
       accBeats += len;
     }
     const chord = (c: ChordSymbol) => (sectionOffset ? transposeChord(c, sectionOffset) : c);
@@ -401,9 +404,9 @@ function clickNotes(arr: Arrangement | null, loopBeats: number, meter: Meter): P
 // ---- Rendering ----
 
 export interface RenderSettings {
-  /** Null = the Pad is off (for that section). */
-  pad: (sectionId?: string) => PadSettings | null;
-  bass: (sectionId?: string) => BassSettings | null;
+  /** Null = the Pad is off (for that section); `force` asks for its settings anyway, for a line with clips. */
+  pad: (sectionId?: string, force?: boolean) => PadSettings | null;
+  bass: (sectionId?: string, force?: boolean) => BassSettings | null;
   /** The groove is needed even when the Drums are off: the bass can follow its kick. */
   drums: (sectionId: string) => { settings: DrumSettings; on: boolean };
   meter: Meter;
@@ -411,23 +414,79 @@ export interface RenderSettings {
 }
 
 /** Every note the loop plays. `loopBeats` may exceed the arrangement (audio-only playback). */
+type Range = [number, number];
+
+/**
+ * Where a part plays in a section: each line's clips, or the whole line when
+ * it has none and the part is on for the section.
+ */
+export function layerRanges(span: SectionSpan, part: LayerPart, on: boolean): Range[] {
+  const out: Range[] = [];
+  for (const b of span.blocks) {
+    const clips = b.layers?.[part];
+    const end = b.startBeat + b.lengthBeats;
+    if (!clips) {
+      if (on) out.push([b.startBeat, end]);
+      continue;
+    }
+    for (const c of clips) {
+      const from = b.startBeat + c.start * b.beatsPerBar;
+      const to = Math.min(end, from + c.len * b.beatsPerBar);
+      if (to > from) out.push([from, to]);
+    }
+  }
+  return out;
+}
+
+/** Notes cut to the ranges: a held note crossing a gap is split around it; a hit keeps its place. */
+function clipNotes(notes: PlayNote[], ranges: Range[]): PlayNote[] {
+  const out: PlayNote[] = [];
+  for (const n of notes) {
+    const end = n.startBeat + n.lengthBeats;
+    for (const [a, b] of ranges) {
+      if (n.lengthBeats <= 0) {
+        if (n.startBeat >= a - 1e-6 && n.startBeat < b - 1e-6) out.push(n);
+        continue;
+      }
+      const from = Math.max(a, n.startBeat);
+      const to = Math.min(b, end);
+      if (to - from > 1e-6) out.push(from === n.startBeat && to === end ? n : { ...n, startBeat: from, lengthBeats: to - from });
+    }
+  }
+  return out;
+}
+
+const hasClips = (span: SectionSpan, part: LayerPart) => span.blocks.some((b) => b.layers?.[part]);
+
+/** Every note the loop plays. `loopBeats` may exceed the arrangement (audio-only playback). */
 export function renderTrack(arr: Arrangement | null, loopBeats: number, s: RenderSettings): Track {
   const notes: PlayNote[] = [];
   const chords = arr?.chords ?? [];
   const kickLane = DRUM_LANES.indexOf("kick");
   const kicks: number[] = [];
+  const spanOf = new Map((arr?.sections ?? []).map((sp) => [sp.sectionId, sp]));
   for (const span of arr?.sections ?? []) {
     const { settings, on } = s.drums(span.sectionId);
     const hits = drumHits(span, settings, s.meter);
-    if (on) notes.push(...hits);
+    if (hasClips(span, "drums")) notes.push(...clipNotes(hits, layerRanges(span, "drums", on)));
+    else if (on) notes.push(...hits);
     for (const h of hits) if (h.midi === kickLane) kicks.push(h.startBeat);
   }
   kicks.sort((a, b) => a - b);
   chords.forEach((ev, i) => {
-    const pad = s.pad(ev.sectionId);
-    if (pad) notes.push(...padNotes(ev, pad, s.meter, chords[i + 1]));
-    const bass = s.bass(ev.sectionId);
-    if (bass) notes.push(...bassNotes(ev, chords[i + 1] ?? chords[0], bass, kicks, s.meter.beatUnit / 16));
+    const span = ev.sectionId ? spanOf.get(ev.sectionId) : undefined;
+    const padClips = !!span && hasClips(span, "pad");
+    const pad = s.pad(ev.sectionId, padClips);
+    if (pad) {
+      const out = padNotes(ev, pad, s.meter, chords[i + 1]);
+      notes.push(...(padClips ? clipNotes(out, layerRanges(span!, "pad", !!s.pad(ev.sectionId))) : out));
+    }
+    const bassClips = !!span && hasClips(span, "bass");
+    const bass = s.bass(ev.sectionId, bassClips);
+    if (bass) {
+      const out = bassNotes(ev, chords[i + 1] ?? chords[0], bass, kicks, s.meter.beatUnit / 16);
+      notes.push(...(bassClips ? clipNotes(out, layerRanges(span!, "bass", !!s.bass(ev.sectionId))) : out));
+    }
   });
   if (s.click) notes.push(...clickNotes(arr, loopBeats, s.meter));
   notes.sort((a, b) => a.startBeat - b.startBeat);

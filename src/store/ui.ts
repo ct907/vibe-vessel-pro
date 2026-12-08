@@ -86,6 +86,9 @@ interface UIState {
   lineClip: LineClip | null;
   setLineClip: (c: LineClip | null) => void;
   /** Chords view: deletes the focused line's block (with undo); null when nothing deletable is focused. Set by the Chords view, used by the Edit panel. */
+  /** Chords view sound-layer lanes: Split cuts a tapped clip at the nearest bar line. */
+  layerSplitTool: boolean;
+  setLayerSplitTool: (on: boolean) => void;
   focusedBlockDelete: (() => void) | null;
   setFocusedBlockDelete: (fn: (() => void) | null) => void;
   activeSectionId: string | null;
@@ -132,6 +135,8 @@ export const useUIStore = create<UIState>()(persist((set) => ({
   setSectionRequest: (sectionRequest) => set({ sectionRequest }),
   lineClip: null,
   setLineClip: (lineClip) => set({ lineClip }),
+  layerSplitTool: false,
+  setLayerSplitTool: (layerSplitTool) => set({ layerSplitTool }),
   focusedBlockDelete: null,
   setFocusedBlockDelete: (focusedBlockDelete) => set({ focusedBlockDelete }),
   activeSectionId: null,

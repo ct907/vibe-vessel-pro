@@ -4,6 +4,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useUIStore } from "@/store/ui";
 import { useIsDesktop } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
+import { ChordQualityRoller } from "./ChordQualityRoller";
+import type { ChordSymbol } from "@/lib/music/chords";
 import {
   Pencil,
   ChevronLeft,
@@ -69,6 +71,8 @@ export interface FloatingChordToolbarProps {
   onDuplicate?: () => void;
   /** Opens Spice for the active chord's line. */
   onSpice?: () => void;
+  /** Root / Type / Ext row for the active chord; greyed out for a multi-chord selection. */
+  quality?: { chord: ChordSymbol | null; keyRoot: string; onChange: (c: ChordSymbol) => void };
   onExitEdit: () => void;
 }
 
@@ -242,6 +246,7 @@ export function FloatingChordToolbar({
   onEditChord,
   onDuplicate,
   onSpice,
+  quality,
   onExitEdit,
 }: FloatingChordToolbarProps) {
   const isDesktop = useIsDesktop();
@@ -318,6 +323,15 @@ export function FloatingChordToolbar({
     setExpanded(false);
   };
 
+  const qualityRow = quality && (
+    <ChordQualityRoller
+      chord={quality.chord}
+      keyRoot={quality.keyRoot}
+      disabled={hasSelection || multiSelectMode || !activeChord}
+      onChange={quality.onChange}
+    />
+  );
+
   const bottomClass = hideTrigger ? "bottom-16" : "bottom-4";
 
   const lenBadge =
@@ -378,10 +392,12 @@ export function FloatingChordToolbar({
           style={ANIM_STYLE}
           className={cn(
             "pointer-events-auto origin-bottom rounded-2xl border bg-popover shadow-lg px-3 py-2",
-            "flex flex-row items-center gap-1 max-w-[calc(100vw-2rem-var(--side-panel-w,0px))] overflow-x-auto",
+            "flex flex-col gap-2 max-w-[calc(100vw-2rem-var(--side-panel-w,0px))]",
             effectiveExpanded ? "scale-100 opacity-100" : "scale-0 opacity-0 pointer-events-none",
           )}
         >
+          {!pasteMode && qualityRow && <div className="mx-auto w-full max-w-md">{qualityRow}</div>}
+          <div className="flex flex-row items-center gap-1 overflow-x-auto">
           {pasteMode ? pasteHint : (
           <>
           <MoveDPad
@@ -468,6 +484,7 @@ export function FloatingChordToolbar({
           <LabeledBtn icon={<X className="h-5 w-5" />} label="Close" onClick={close} />
           </>
           )}
+          </div>
         </div>
       </div>
     );
@@ -545,6 +562,7 @@ export function FloatingChordToolbar({
             pad on the left, the Length / Octave rows beside it, and a
             full-height Delete on the right. */}
         <div className="flex flex-col divide-y">
+          {qualityRow && <div className="px-3 py-2">{qualityRow}</div>}
           {/* Select: multi-select · select-all · copy · cut · paste — full width
               so the controls aren't crammed. */}
           <div className="flex items-center gap-1 px-3 py-2 bg-[var(--paper-shade-soft)] dark:bg-[var(--ink-soft)]">

@@ -51,15 +51,32 @@ describe("contextual chord actions", () => {
     expect(labels).toEqual(["Record voice", "Edit section", "Add section"]);
   });
 
-  it("tapping a chord opens the one chord toolbar, and the focused line offers Edit chord and Spice", () => {
+  it("tapping a chord opens the one chord toolbar with its quality row, and the focused line offers Spice", () => {
     const [id] = renderWithChords("C", "G");
     expect(screen.queryByRole("toolbar", { name: "Chord actions" })).toBeNull();
     expect(useUIStore.getState().toolbarExpanded).toBe(false);
     fireEvent.click(chipButton(id));
     expect(useUIStore.getState().toolbarExpanded).toBe(true);
     expect(screen.queryByRole("toolbar", { name: "Chord actions" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Edit chord" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Edit chord" })).toBeNull();
+    expect(screen.getByRole("spinbutton", { name: "Root" })).not.toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("button", { name: "Spice" })).toBeEnabled();
+  });
+
+  it("the quality row rolls the chord's type and ext, and greys out for a multi-chord selection", () => {
+    const [first, second] = renderWithChords("C", "G");
+    fireEvent.click(chipButton(first));
+    fireEvent.keyDown(screen.getByRole("spinbutton", { name: "Type" }), { key: "ArrowDown" });
+    const chordOf = (id: string) => useSongStore.getState().sections.flatMap((s) => s.chords).find((c) => c.id === id)!.chord;
+    expect(chordOf(first).display).toBe("Cm");
+    fireEvent.keyDown(screen.getByRole("spinbutton", { name: "Ext" }), { key: "ArrowDown" });
+    fireEvent.keyDown(screen.getByRole("spinbutton", { name: "Ext" }), { key: "ArrowDown" });
+    expect(chordOf(first).display).toBe("Cm7");
+    fireEvent.keyDown(screen.getByRole("spinbutton", { name: "Root" }), { key: "ArrowDown" });
+    expect(chordOf(first).display).toBe("C#m7");
+    fireEvent.click(screen.getByRole("button", { name: /multi/i }));
+    fireEvent.click(chipButton(second));
+    expect(screen.getByRole("spinbutton", { name: "Type" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("the focused line's Spice opens its sheet", () => {
