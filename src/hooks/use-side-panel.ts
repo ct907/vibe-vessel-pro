@@ -31,6 +31,9 @@ function useMedia(query: string) {
   return matches;
 }
 
+/** True when a side panel docks right now — for event handlers that can't wait on a hook. */
+export const docksSidePanel = () => window.matchMedia("(min-width: 1024px)").matches;
+
 /** Width of the right-hand panel, or 0 when the screen is too narrow to dock one (then panels are sheets). */
 export function useDockedPanelWidth() {
   const wide = useMedia("(min-width: 1280px)");

@@ -24,6 +24,7 @@ import { usePlaybackStore } from "@/store/playback";
 import { LEAD_IN, anchorStops, resolveTextPositions, stepStop } from "@/lib/lyric-anchor";
 import { ChordChip } from "@/components/chord/ChordChip";
 import { ChordPickerSheet } from "@/components/chord/ChordPickerSheet";
+import { docksSidePanel, useDockedPanelWidth } from "@/hooks/use-side-panel";
 import { JamCanvas } from "@/components/chord/JamCanvas";
 import { parseChord, ChordSymbol } from "@/lib/music/chords";
 import { playChord } from "@/lib/music/audio";
@@ -122,6 +123,7 @@ const SECTION_TYPES: SectionType[] = ["verse", "chorus", "bridge", "intro", "out
 let measureCtx: CanvasRenderingContext2D | null = null;
 /** Horizontal room one chord chip needs on the lyric row. */
 const CHIP_GAP = 46;
+const CHORD_MIN_GAP = 4;
 
 function chordsBySlot(chords: ChordAnchor[]): (ChordAnchor | undefined)[] {
   const out: (ChordAnchor | undefined)[] = new Array(CHORD_ROW_SLOTS).fill(undefined);
@@ -444,8 +446,7 @@ function LineRow({
   // Chords before the first word indent the lyric by one chip each, so they sit in front of it.
   const leadIns = textPositions.filter((p) => p === LEAD_IN).length;
   const leadIndent = leadIns * CHIP_GAP;
-  const [wordSpacing, setWordSpacing] = useState(0);
-  const xOfPos = useCallback((pos: number, spacing = wordSpacing) => {
+  const xOfPos = useCallback((pos: number) => {
     const ta = lyricInputRef.current;
     const row = chordRowRef.current;
     if (!row) return 0;
@@ -457,8 +458,8 @@ function LineRow({
     if (pos === LEAD_IN) return base;
     const before = line.text.slice(0, pos);
     const atEnd = pos > 0 && pos >= line.text.length;
-    return base + leadIndent + (g ? g.measureText(before).width : pos * 8) + (before.match(/ /g)?.length ?? 0) * spacing + (atEnd ? 10 : 0);
-  }, [line.text, wordSpacing, leadIndent]);
+    return base + leadIndent + (g ? g.measureText(before).width : pos * 8) + (atEnd ? 10 : 0);
+  }, [line.text, leadIndent]);
 
   // The lead-in target sits a chip's width left of the first word, so it can be reached
   // (drag past the line's start) even while the lyric isn't indented yet.
@@ -473,23 +474,13 @@ function LineRow({
 
   useLayoutEffect(() => {
     const measure = () => {
-      // Like a chord sheet: the lyric keeps its natural spacing and each chord sits over its word.
-      // Only chips that would touch push apart, by their real widths; if that would leave a chord
-      // a long way past its word, the gaps between words open up a little (never past 8px).
+      // Like a chord sheet: the lyric keeps its natural spacing and each chord starts over its word.
+      // A chord only moves right when the one before it would otherwise touch it, so short words
+      // keep their chords snug and a long chord takes the room it needs past its word.
       const row = chordRowRef.current;
       const widths = row ? Array.from(row.querySelectorAll<HTMLElement>("[data-chip-anchor]")).map((el) => (el.firstElementChild as HTMLElement | null)?.offsetWidth || 32) : [];
-      const need = (i: number) => ((widths[i - 1] ?? 32) + (widths[i] ?? 32)) / 2 + 6;
-      const flat = textPositions.map((p) => xOfPos(p, 0));
-      let ws = 0;
-      for (let i = 1; i < flat.length; i++) {
-        const spaces = (line.text.slice(Math.max(0, textPositions[i - 1]), textPositions[i]).match(/ /g) ?? []).length;
-        if (spaces > 0) ws = Math.max(ws, (need(i) - (flat[i] - flat[i - 1]) - 12) / spaces);
-      }
-      ws = Math.min(8, Math.max(0, Math.ceil(ws)));
-      setWordSpacing((prev) => (prev === ws ? prev : ws));
-      const raw = textPositions.map((p) => xOfPos(p, ws));
       const out: number[] = [];
-      raw.forEach((x, i) => out.push(Math.max(x, i ? out[i - 1] + need(i) : x)));
+      textPositions.forEach((p, i) => out.push(Math.max(xOfPos(p), i ? out[i - 1] + (widths[i - 1] ?? 32) + CHORD_MIN_GAP : 0)));
       setChordXs((prev) => (prev.length === out.length && prev.every((v, i) => Math.abs(v - out[i]) < 0.5) ? prev : out));
     };
     measure();
@@ -498,6 +489,7 @@ function LineRow({
     if (!row || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(measure);
     ro.observe(row);
+    row.querySelectorAll("[data-chip-anchor] > *:first-child").forEach((el) => ro.observe(el));
     return () => ro.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [line.text, lineChordKey, textPositions.join(","), xOfPos]);
@@ -538,6 +530,9 @@ function LineRow({
             const t = e.target as HTMLElement;
             if (t.closest("[data-chip-anchor]")) return;
             if (t.closest("[data-slot-index]")) return;
+            // A chord click can dock the edit panel and shift the row, so the
+            // second click of a double-click lands here; it isn't an add.
+            if (e.detail > 1 && docksSidePanel()) return;
             if (pasteMode) { onPasteAtSlot?.(0); return; }
             setFocusedPattern(null);
             onChordFocus(line.id);
@@ -567,12 +562,17 @@ function LineRow({
               <div
                 key={anchor.id}
                 data-chip-anchor={anchor.id}
-                className="absolute top-0 flex h-11 w-11 items-center justify-center touch-none"
-                style={{ left: dragging ? drag.x - 22 : Math.max(0, x - 14), zIndex: dragging ? 5 : 1 }}
+                className="absolute top-0 flex h-11 min-w-11 items-center justify-start touch-none"
+                style={{ left: dragging ? drag.x - 10 : x, zIndex: dragging ? 5 : 1 }}
                 onDoubleClick={(e) => {
                   e.stopPropagation();
+                  // Docked, the first click already opened the edit panel (and shifted the row).
+                  if (docksSidePanel()) return;
                   onSetActiveChordId(null);
                   onPickerOpen(line.id, slotIdx, anchor.id);
+                }}
+                onClickCapture={(e) => {
+                  if (e.detail > 1 && docksSidePanel()) e.stopPropagation();
                 }}
                 onContextMenu={(e) => {
                   e.preventDefault();
@@ -880,7 +880,7 @@ function LineRow({
               return;
             }
           }}
-          style={wordSpacing || leadIndent ? { wordSpacing: wordSpacing || undefined, textIndent: leadIndent || undefined } : undefined}
+          style={leadIndent ? { textIndent: leadIndent } : undefined}
           placeholder={line._isChordOverflow ? "…continued — type to make this its own line" : isBlankSongFirstLine ? "Start writing…" : "Write your lyric line…"}
           className={cn(
             "w-full min-h-[1.875rem] bg-transparent border-0 outline-none resize-none overflow-hidden font-display type-body leading-[1.875rem] text-foreground placeholder:italic placeholder:text-muted-foreground/60 dark:placeholder:opacity-40 px-1 ml-1 break-words",
@@ -1713,6 +1713,7 @@ export function LyricsTab({ onSwitchTab, showOnboarding = true }: LyricsTabProps
 
   const isMobile = useIsMobile();
   const isDesktop = useIsDesktop();
+  const dockedPanelW = useDockedPanelWidth();
   const { enabled: onboardingEnabled, lyricsStep, setLyricsStep, featureStep, setFeatureStep, featureDone, showNewSongPrompt, dismissNewSongPrompt, disable: disableOnboarding, dismissedKey, dismissCoachMark } = useOnboardingStore();
   const canShowCoachMark = onboardingEnabled && showOnboarding;
   const lyricsRootRef = useRef<HTMLDivElement>(null);
@@ -1998,6 +1999,14 @@ export function LyricsTab({ onSwitchTab, showOnboarding = true }: LyricsTabProps
 
   const openPicker = (sectionId: string, lineId: string, slotIndex: number, anchorId?: string, textPos?: number) => {
     if (Date.now() - justDraggedAtRef.current < 350) return;
+    // Docked layouts edit an existing chord in the side-panel menu, not the picker.
+    if (dockedPanelW > 0 && anchorId) {
+      setPicker(null);
+      setActiveChordId(anchorId);
+      useUIStore.getState().setActiveSectionId(sectionId);
+      useUIStore.getState().setChordToolbarOpen(true);
+      return;
+    }
     setPicker({ sectionId, lineId, slotIndex, anchorId, textPos });
   };
 
@@ -2978,6 +2987,7 @@ export function LyricsTab({ onSwitchTab, showOnboarding = true }: LyricsTabProps
           <FloatingChordToolbar
             mode="lyrics"
             hideTrigger
+            suspended={!!picker}
             quality={chordQuality}
             activeChord={
               activeCtx
