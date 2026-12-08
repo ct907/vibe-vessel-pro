@@ -1,8 +1,10 @@
 import { useRef, useState } from "react";
 import { useSongStore, type LayerClip, type LayerPart } from "@/store/song";
 import { resolveBass, resolveDrums, resolvePad, useSoundStore } from "@/store/sound";
-import { Drum, Guitar, Piano, Plus, Scissors, SquareSplitHorizontal, Trash2, Undo2 } from "lucide-react";
+import { Drum, Guitar, Piano, Plus, Trash2, Undo2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useUIStore } from "@/store/ui";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 const PARTS: { part: LayerPart; label: string; Icon: typeof Piano; color: string }[] = [
   { part: "pad", label: "Pad", Icon: Piano, color: "oklch(0.86 0.07 250)" },
@@ -15,8 +17,9 @@ type Selected = { part: LayerPart; index: number; bar: number };
 /**
  * Pad, Bass and Drums as clip lanes under one line's chords. A lane with no
  * clips of its own follows the section (dashed); tap an empty lane to switch the
- * part on for this line, tap a clip to select it, drag its edges to resize by
- * bars, and split or cut a bar out of it.
+ * part on for this line, tap a clip to select it and drag its edges to resize by
+ * bars. With the Edit menu's Split tool on, tapping a clip cuts it at the
+ * nearest bar line.
  */
 export function SoundLayers({ sectionId, lineId, bars, beatsPerBar }: {
   sectionId: string;
@@ -33,6 +36,7 @@ export function SoundLayers({ sectionId, lineId, bars, beatsPerBar }: {
     drums: resolveDrums(sound, sectionId).on,
   };
   const [sel, setSel] = useState<Selected | null>(null);
+  const splitTool = useUIStore((s) => s.layerSplitTool);
   const laneRefs = useRef<Partial<Record<LayerPart, HTMLDivElement | null>>>({});
   const drag = useRef<{ part: LayerPart; index: number; edge: "start" | "end" } | null>(null);
   const draggedAt = useRef(0);
@@ -46,7 +50,6 @@ export function SoundLayers({ sectionId, lineId, bars, beatsPerBar }: {
   };
 
   const selClip = sel ? clipsOf(sel.part)[sel.index] : undefined;
-  const splitAt = selClip ? Math.max(selClip.start + 1, Math.min(selClip.start + selClip.len - 1, sel!.bar)) : 0;
 
   return (
     <div data-chord-keep className="mt-1.5 flex flex-col gap-1" aria-label="Sound layers">
@@ -117,12 +120,21 @@ export function SoundLayers({ sectionId, lineId, bars, beatsPerBar }: {
                     aria-pressed={selected}
                     onClick={(e) => {
                       e.stopPropagation();
+                      if (splitTool) {
+                        const at = barAt(part, e.clientX, Math.round);
+                        if (at > c.start && at < c.start + c.len) {
+                          write(part, clips.flatMap((x, k) => (k === i ? [{ start: x.start, len: at - x.start }, { start: at, len: x.start + x.len - at }] : [x])));
+                        }
+                        setSel(null);
+                        return;
+                      }
                       setSel(selected ? null : { part, index: i, bar: barAt(part, e.clientX, Math.floor) });
                     }}
                     className={cn(
                       "absolute inset-y-0.5 flex items-center gap-1 overflow-hidden rounded-[5px] px-1.5 text-[10px] font-semibold text-[var(--ink)]",
                       follows ? "border border-dashed border-[var(--ink-soft)]/40" : "border border-black/10",
                       selected && "ring-2 ring-primary",
+                      splitTool && "cursor-crosshair",
                     )}
                     style={{
                       left: `calc(${(c.start / bars) * 100}% + 1px)`,
@@ -132,7 +144,7 @@ export function SoundLayers({ sectionId, lineId, bars, beatsPerBar }: {
                   >
                     <Icon className="h-3 w-3 shrink-0" />
                     <span className="truncate">{label}</span>
-                    {selected && (["start", "end"] as const).map((edge) => (
+                    {selected && !splitTool && (["start", "end"] as const).map((edge) => (
                       <span
                         key={edge}
                         aria-label={`Drag to ${edge === "start" ? "move the start" : "move the end"}`}
@@ -162,37 +174,6 @@ export function SoundLayers({ sectionId, lineId, bars, beatsPerBar }: {
           </span>
           <button
             type="button"
-            disabled={selClip.len < 2}
-            onClick={() => {
-              const cur = clipsOf(sel.part);
-              write(sel.part, cur.flatMap((c, i) => (i === sel.index ? [{ start: c.start, len: splitAt - c.start }, { start: splitAt, len: c.start + c.len - splitAt }] : [c])));
-              setSel(null);
-            }}
-            className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-semibold disabled:opacity-40"
-            style={{ background: "var(--paper-shade)" }}
-          >
-            <SquareSplitHorizontal className="h-3.5 w-3.5" /> Split at bar {splitAt + 1}
-          </button>
-          <button
-            type="button"
-            disabled={selClip.len < 2}
-            onClick={() => {
-              const cur = clipsOf(sel.part);
-              const bar = Math.max(selClip.start, Math.min(selClip.start + selClip.len - 1, sel.bar));
-              write(sel.part, cur.flatMap((c, i) => {
-                if (i !== sel.index) return [c];
-                const parts = [{ start: c.start, len: bar - c.start }, { start: bar + 1, len: c.start + c.len - bar - 1 }];
-                return parts.filter((p) => p.len > 0);
-              }));
-              setSel(null);
-            }}
-            className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-semibold disabled:opacity-40"
-            style={{ background: "var(--paper-shade)" }}
-          >
-            <Scissors className="h-3.5 w-3.5" /> Leave out bar {Math.max(selClip.start, Math.min(selClip.start + selClip.len - 1, sel.bar)) + 1}
-          </button>
-          <button
-            type="button"
             onClick={() => {
               write(sel.part, clipsOf(sel.part).filter((_, i) => i !== sel.index));
               setSel(null);
@@ -220,5 +201,27 @@ export function SoundLayers({ sectionId, lineId, bars, beatsPerBar }: {
       )}
       <span className="sr-only">{beatsPerBar} beats a bar</span>
     </div>
+  );
+}
+
+/** Pad, Bass or Drums on every line of a section (or of the song, with no section id), off on every line, or back to following each section. */
+export function LayerFillMenu({ sectionId, trigger }: { sectionId?: string; trigger: React.ReactNode }) {
+  const fillLayer = useSongStore((s) => s.fillLayer);
+  const scope = sectionId ? "section" : "song";
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
+      <DropdownMenuContent align="center" className="w-60">
+        {PARTS.map(({ part, label, Icon }, i) => (
+          <div key={part}>
+            {i > 0 && <DropdownMenuSeparator />}
+            <DropdownMenuLabel className="flex items-center gap-1.5"><Icon className="h-3.5 w-3.5" />{label}</DropdownMenuLabel>
+            <DropdownMenuItem onClick={() => fillLayer(part, "all", sectionId)}>Play on every line of the {scope}</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => fillLayer(part, "none", sectionId)}>Leave out of the whole {scope}</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => fillLayer(part, "follow", sectionId)}>Follow {sectionId ? "the section's" : "each section's"} sound settings</DropdownMenuItem>
+          </div>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

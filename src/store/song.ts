@@ -461,6 +461,8 @@ export interface SongState {
   setSectionBarsPerLine: (sectionId: string, bars: number | null) => void;
   /** null = the line follows the section's on/off for that part again. */
   setLayerClips: (sectionId: string, lineId: string, part: LayerPart, clips: LayerClip[] | null) => void;
+  /** One part across a whole section (or the song, with no section id): every line plays it, none does, or each follows its section again. */
+  fillLayer: (part: LayerPart, mode: "all" | "none" | "follow", sectionId?: string) => void;
   /** Append a fresh empty pattern block to a section. Returns its id. */
   addPatternToSection: (sectionId: string) => string;
   /** Reorder a pattern block within its section (Phase 3 / Item 3). */
@@ -1857,6 +1859,9 @@ export const useSongStore = create<SongState>((rawSet, get) => {
       collapsed: src.collapsed,
       lines: newLines,
       chords: [],
+      layerClips: src.layerClips
+        ? Object.fromEntries(src.lines.flatMap((l, i) => (src.layerClips![l.id] ? [[newLines[i].id, structuredClone(src.layerClips![l.id])]] : [])))
+        : undefined,
     };
     const newPatterns: PatternBlock[] = srcPatterns.length
       ? srcPatterns.map((srcPattern, pi) => ({
@@ -4028,6 +4033,24 @@ export const useSongStore = create<SongState>((rawSet, get) => {
         else delete line[part];
         const layerClips = { ...sec.layerClips, [lineId]: line };
         if (!Object.keys(line).length) delete layerClips[lineId];
+        return { ...sec, layerClips: Object.keys(layerClips).length ? layerClips : undefined };
+      }),
+    }));
+  },
+
+  fillLayer: (part, mode, sectionId) => {
+    pushHistory(get);
+    set((s) => ({
+      sections: s.sections.map((sec) => {
+        if (sectionId && sec.id !== sectionId) return sec;
+        const layerClips = { ...sec.layerClips };
+        for (const block of s.progression.filter((b) => (b.sectionId ?? b.id) === sec.id && b.lineId)) {
+          const line = { ...layerClips[block.lineId!] };
+          if (mode === "follow") delete line[part];
+          else line[part] = mode === "all" ? [{ start: 0, len: Math.max(1, block.bars) }] : [];
+          if (Object.keys(line).length) layerClips[block.lineId!] = line;
+          else delete layerClips[block.lineId!];
+        }
         return { ...sec, layerClips: Object.keys(layerClips).length ? layerClips : undefined };
       }),
     }));

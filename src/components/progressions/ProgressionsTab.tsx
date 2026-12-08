@@ -6,7 +6,8 @@ import { usePlaybackStore } from "@/store/playback";
 import { ChordPickerSheet } from "@/components/chord/ChordPickerSheet";
 import { FocusedChordEditor } from "@/components/lyrics/FocusedChordEditor";
 import { useChordQuality } from "@/components/chord/ChordQualityRoller";
-import { SoundLayers } from "./SoundLayers";
+import { LayerFillMenu, SoundLayers } from "./SoundLayers";
+import { Layers } from "lucide-react";
 import { JamCanvas } from "@/components/chord/JamCanvas";
 import { FloatingChordToolbar } from "@/components/chord/FloatingChordToolbar";
 import { SpiceDropdown } from "@/components/progressions/SpiceSheet";
@@ -2137,6 +2138,7 @@ export function ProgressionsTab({ onSwitchTab: _onSwitchTab, showOnboarding = tr
           <SlidersHorizontal className="h-4 w-4" />Sound
         </Button>
         <SoundPanel open={songSoundOpen} onOpenChange={setSongSoundOpen} />
+        <LayerFillMenu trigger={<Button size="sm" variant="outline"><Layers className="h-4 w-4" />Layers</Button>} />
         <Button
           size="sm"
           variant="outline"

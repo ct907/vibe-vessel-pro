@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { nanoid } from "nanoid";
 import { toast } from "sonner";
+import { LayerFillMenu } from "@/components/progressions/SoundLayers";
+import { Layers } from "lucide-react";
 import { ArrowDown, ArrowUp, Copy, MoveVertical, Pencil, Plus, Scissors, SplitSquareVertical, Trash2, X, ClipboardPaste, KeyRound, SlidersHorizontal, NotebookPen, Type } from "lucide-react";
 import { copyLines, cutLines, deleteLines, pasteLines, songLines } from "@/lib/line-clipboard";
 import { TimeSigPicker } from "@/components/song/TimeSigPicker";
@@ -74,6 +76,10 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
   const inChords = useUIStore((s) => s.mode === "arrange" && s.arrangeView === "chords");
   const canEdit = inLyrics || inChords;
   const focusedBlockDelete = useUIStore((s) => s.focusedBlockDelete);
+  const layerSplitTool = useUIStore((s) => s.layerSplitTool);
+  useEffect(() => {
+    if (!inChords && useUIStore.getState().layerSplitTool) useUIStore.getState().setLayerSplitTool(false);
+  }, [inChords]);
   const activeSectionId = useUIStore((s) => s.activeSectionId);
   const sections = useSongStore((s) => s.sections);
   const active = sections.find((x) => x.id === activeSectionId) ?? null;
@@ -331,6 +337,14 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
             </div>
           </div>
         )}
+        {inChords && layerSplitTool && (
+          <div className="flex items-center justify-between gap-2 px-4 py-2 md:mx-auto md:mb-2 md:max-w-md md:rounded-2xl" style={{ background: "var(--cocoa-deep)" }}>
+            <span className="type-label text-white/85"><Scissors className="mr-1 inline h-4 w-4" />Split clips: tap a layer clip at a bar line</span>
+            <button type="button" onClick={() => useUIStore.getState().setLayerSplitTool(false)} className="btn-sculpt-cream inline-flex h-8 items-center rounded-lg px-3 type-label font-semibold">
+              Done
+            </button>
+          </div>
+        )}
         {editOpen && active && canEdit && !lineSel && (
           <div
             className="animate-in slide-in-from-bottom-2 duration-200 md:absolute md:bottom-full md:left-1/2 md:-translate-x-1/2 md:mb-3 md:rounded-2xl md:border md:border-border/60 md:shadow-lg"
@@ -437,6 +451,27 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
                 >
                   <SplitSquareVertical className="h-4 w-4" />Split here
                 </button>
+                )}
+                {inChords && (
+                  <button
+                    type="button"
+                    aria-pressed={layerSplitTool}
+                    onClick={() => { useUIStore.getState().setLayerSplitTool(!layerSplitTool); setEditOpen(false); }}
+                    className={"inline-flex h-9 items-center gap-1 rounded-lg px-3 type-label font-semibold " + (layerSplitTool ? "btn-sculpt-amber" : "btn-sculpt-cream")}
+                    title="Tap a sound-layer clip at a bar line to cut it in two"
+                  >
+                    <Scissors className="h-4 w-4" />Split clips
+                  </button>
+                )}
+                {inChords && (
+                  <LayerFillMenu
+                    sectionId={active.id}
+                    trigger={
+                      <button type="button" className="btn-sculpt-cream inline-flex h-9 items-center gap-1 rounded-lg px-3 type-label font-semibold">
+                        <Layers className="h-4 w-4" />Section layers
+                      </button>
+                    }
+                  />
                 )}
                 {inChords && (
                   <button
