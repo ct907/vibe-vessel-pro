@@ -5,6 +5,7 @@ import { useSongStore, getSectionDisplayName, getPatternChordsViaSSOT, withHisto
 import { usePlaybackStore } from "@/store/playback";
 import { ChordPickerSheet } from "@/components/chord/ChordPickerSheet";
 import { FocusedChordEditor } from "@/components/lyrics/FocusedChordEditor";
+import { useChordQuality } from "@/components/chord/ChordQualityRoller";
 import { JamCanvas } from "@/components/chord/JamCanvas";
 import { FloatingChordToolbar } from "@/components/chord/FloatingChordToolbar";
 import { SpiceDropdown } from "@/components/progressions/SpiceSheet";
@@ -180,7 +181,7 @@ interface PatternProps {
   blockRef?: React.RefObject<HTMLDivElement | null>;
   onChordClick: (patternId: string, chordId: string) => void;
   addButtonRef?: React.RefObject<HTMLButtonElement | null>;
-  /** Tapping the block (or one of its chords) focuses it; a focused block shows its Spice and Edit chord buttons. */
+  /** Tapping the block (or one of its chords) focuses it; a focused block shows its Spice button. */
   focused: boolean;
   onFocusBlock: (patternId: string) => void;
   spiceButtonRef?: React.RefObject<HTMLButtonElement | null>;
@@ -847,20 +848,6 @@ function PatternBlock({
               Spice
             </button>
           )}
-          {activeChordInThisBlock && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onEditChordOpen(pattern.id, activeChordInThisBlock.id);
-              }}
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md text-sm font-display font-semibold"
-              style={{ background: "var(--paper-shade)" }}
-            >
-              <Pencil className="h-4 w-4" style={{ color: "var(--primary)" }} />
-              Edit chord
-            </button>
-          )}
         </div>
       )}
 
@@ -1410,6 +1397,7 @@ export function ProgressionsTab({ onSwitchTab: _onSwitchTab, showOnboarding = tr
   const allCollapsed = sections.length > 0 && sections.every((s) => s.collapsed);
   const [addSectionOpen, setAddSectionOpen] = useState(false);
   const [activeChordId, setActiveChordId] = useState<string | null>(null);
+  const chordQuality = useChordQuality(activeChordId);
   // Cross-block multi-select: chordId → patternId.
   const [multiSelected, setMultiSelected] = useState<Map<string, string>>(new Map());
   const multiSelectedRef = useRef(multiSelected);
@@ -2493,6 +2481,7 @@ export function ProgressionsTab({ onSwitchTab: _onSwitchTab, showOnboarding = tr
       <FloatingChordToolbar
         mode="progression"
         hideTrigger
+        quality={chordQuality}
         activeChord={toolbarContext.activeChordData}
         selectedCount={multiSelected.size}
         selectedOctaves={toolbarContext.selectedOctaves}

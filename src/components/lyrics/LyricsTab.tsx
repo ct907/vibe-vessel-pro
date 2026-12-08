@@ -91,6 +91,7 @@ import { SectionSoundSheet } from "@/components/sound/SectionSoundSheet";
 import { computeEffectiveOffsets } from "@/lib/music/keyChange";
 import { chordSlotWidth } from "@/lib/music/chordLayout";
 import { FocusedChordEditor } from "@/components/lyrics/FocusedChordEditor";
+import { useChordQuality } from "@/components/chord/ChordQualityRoller";
 import { FloatingChordToolbar } from "@/components/chord/FloatingChordToolbar";
 import { FocusedRhymeEditor } from "@/components/lyrics/FocusedRhymeEditor";
 import { useIsMobile, useIsDesktop } from "@/hooks/use-mobile";
@@ -920,20 +921,6 @@ function LineRow({
             >
               <Sparkles className="h-4 w-4" style={{ color: "var(--primary)" }} />
               Spice
-            </button>
-          )}
-          {hasActiveChordInLine && (
-            <button
-              type="button"
-              onClick={() => {
-                const a = lineChords.find((c) => c.id === activeChordId);
-                if (a) { onSetActiveChordId(null); onPickerOpen(line.id, a.slotIndex ?? 0, a.id); }
-              }}
-              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-sm font-display font-semibold"
-              style={{ background: "var(--paper-shade)" }}
-            >
-              <Pencil className="h-4 w-4" style={{ color: "var(--primary)" }} />
-              Edit chord
             </button>
           )}
         </div>
@@ -1776,6 +1763,7 @@ export function LyricsTab({ onSwitchTab, showOnboarding = true }: LyricsTabProps
     if (onboardingEnabled && lyricsStep === 5 && featureStep === 0 && !featureDone) setFeatureStep(1);
   }, [onboardingEnabled, lyricsStep, featureStep, featureDone, setFeatureStep]);
   const [activeChordId, setActiveChordId] = useState<string | null>(null);
+  const chordQuality = useChordQuality(activeChordId);
   const [lyricMultiSelected, setLyricMultiSelected] =
     useState<Map<string, { sectionId: string; lineId: string }>>(new Map());
   const lyricMultiSelectedIds = useMemo(
@@ -2990,6 +2978,7 @@ export function LyricsTab({ onSwitchTab, showOnboarding = true }: LyricsTabProps
           <FloatingChordToolbar
             mode="lyrics"
             hideTrigger
+            quality={chordQuality}
             activeChord={
               activeCtx
                 ? {

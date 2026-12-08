@@ -347,6 +347,8 @@ export interface SongState {
   noteLyricCaret: (sectionId: string, lineId: string, caret: number) => void;
   setChordRowLen: (sectionId: string, id: string, len: number) => void;
   upsertChordAt: (sectionId: string, lineId: string, col: number, chord: ChordSymbol, anchorId?: string) => void;
+  /** Swap the chord symbol of a placed chord (any view), keeping its place, length and octave. */
+  setChordSymbol: (chordId: string, chord: ChordSymbol) => void;
   removeChordAnchor: (sectionId: string, lineId: string, anchorId: string) => void;
   removeChordAnchorsBatch: (sectionId: string, lineId: string, anchorIds: string[]) => void;
   /** Anchor a progression-only chord to a lyric line (default: first line),
@@ -2194,6 +2196,25 @@ export const useSongStore = create<SongState>((rawSet, get) => {
 
 
   // Add or replace a chord anchor; mirror to bound pattern block.
+  setChordSymbol: (chordId, chord) => {
+    const owner = get().sections.find((sec) => sec.chords.some((sc) => sc.id === chordId));
+    if (!owner) {
+      const block = get().progression.find((b) => b.chords.some((c) => c.id === chordId));
+      const cur = block?.chords.find((c) => c.id === chordId);
+      if (block && cur) get().updatePatternChord(block.id, chordId, { chord: { ...chord, octave: cur.chord.octave } });
+      return;
+    }
+    pushHistory(get);
+    set((s) => ({
+      sections: s.sections.map((sec) => sec.id !== owner.id ? sec : {
+        ...sec,
+        chords: sec.chords.map((sc) => (sc.id === chordId ? { ...sc, chord: { ...chord, octave: sc.chord.octave } } : sc)),
+      }),
+      [SSOT_MODE]: true,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } as any));
+  },
+
   upsertChordAt: (sectionId, lineId, col, chord, anchorId) => {
     if (anchorId) {
       pushHistory(get);
