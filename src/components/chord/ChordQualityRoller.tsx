@@ -217,6 +217,7 @@ export function useChordQuality(chordId: string | null) {
   const sections = useSongStore((s) => s.sections);
   const progression = useSongStore((s) => s.progression);
   const keyRoot = useSongStore((s) => s.meta.keyRoot);
+  const keyMode = useSongStore((s) => s.meta.keyMode);
   return useMemo(() => {
     if (!chordId) return undefined;
     const offsets = computeEffectiveOffsets(sections);
@@ -231,10 +232,11 @@ export function useChordQuality(chordId: string | null) {
     return {
       chord: off ? transposeChord(stored, off) : stored,
       keyRoot: off ? transposeKey(keyRoot, off) : keyRoot,
+      keyMode,
       onChange: (c: ChordSymbol) => {
         useSongStore.getState().setChordSymbol(chordId, off ? transposeChord(c, -off) : c);
         void playChord(c, 0.7, stored!.octave ?? 4);
       },
     };
-  }, [chordId, sections, progression, keyRoot]);
+  }, [chordId, sections, progression, keyRoot, keyMode]);
 }

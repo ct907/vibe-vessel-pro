@@ -17,9 +17,9 @@ type Selected = { part: LayerPart; index: number; bar: number };
 /**
  * Pad, Bass and Drums as clip lanes under one line's chords. A lane with no
  * clips of its own follows the section (dashed); tap an empty lane to switch the
- * part on for this line, tap a clip to select it and drag its edges to resize by
- * bars. With the Edit menu's Split tool on, tapping a clip cuts it at the
- * nearest bar line.
+ * part on for this line. Every clip has grips on both edges to resize it by
+ * bars; tap a clip to select it for Remove / Follow section. With the Edit
+ * menu's Split tool on, tapping a clip cuts it at the nearest bar line.
  */
 export function SoundLayers({ sectionId, lineId, bars, beatsPerBar }: {
   sectionId: string;
@@ -52,7 +52,7 @@ export function SoundLayers({ sectionId, lineId, bars, beatsPerBar }: {
   const selClip = sel ? clipsOf(sel.part)[sel.index] : undefined;
 
   return (
-    <div data-chord-keep className="mt-1.5 flex flex-col gap-1" aria-label="Sound layers">
+    <div data-chord-keep className="mt-1.5 flex flex-col gap-2" aria-label="Sound layers">
       {PARTS.map(({ part, label, Icon, color }) => {
         const clips = clipsOf(part);
         const follows = !own?.[part];
@@ -62,7 +62,7 @@ export function SoundLayers({ sectionId, lineId, bars, beatsPerBar }: {
               ref={(el) => { laneRefs.current[part] = el; }}
               role="group"
               aria-label={`${label} layer`}
-              className="relative h-6 min-w-0 flex-1 select-none rounded-md"
+              className="relative h-7 min-w-0 flex-1 select-none rounded-md"
               style={{ background: "var(--paper-shade)", boxShadow: "var(--shadow-recess)" }}
               onClick={(e) => {
                 e.stopPropagation();
@@ -131,7 +131,7 @@ export function SoundLayers({ sectionId, lineId, bars, beatsPerBar }: {
                       setSel(selected ? null : { part, index: i, bar: barAt(part, e.clientX, Math.floor) });
                     }}
                     className={cn(
-                      "absolute inset-y-0.5 flex items-center gap-1 overflow-hidden rounded-[5px] px-1.5 text-[10px] font-semibold text-[var(--ink)]",
+                      "absolute inset-y-0.5 flex items-center gap-1 overflow-hidden rounded-[5px] px-4 text-[10px] font-semibold text-[var(--ink)]",
                       follows ? "border border-dashed border-[var(--ink-soft)]/40" : "border border-black/10",
                       selected && "ring-2 ring-primary",
                       splitTool && "cursor-crosshair",
@@ -144,7 +144,7 @@ export function SoundLayers({ sectionId, lineId, bars, beatsPerBar }: {
                   >
                     <Icon className="h-3 w-3 shrink-0" />
                     <span className="truncate">{label}</span>
-                    {selected && !splitTool && (["start", "end"] as const).map((edge) => (
+                    {!splitTool && (["start", "end"] as const).map((edge) => (
                       <span
                         key={edge}
                         aria-label={`Drag to ${edge === "start" ? "move the start" : "move the end"}`}
@@ -152,11 +152,19 @@ export function SoundLayers({ sectionId, lineId, bars, beatsPerBar }: {
                         onPointerDown={(e) => {
                           e.stopPropagation();
                           if (follows) write(part, clips);
+                          setSel({ part, index: i, bar: c.start });
                           drag.current = { part, index: i, edge };
                           laneRefs.current[part]?.setPointerCapture(e.pointerId);
                         }}
-                        className={cn("absolute inset-y-0 w-3 cursor-ew-resize touch-none bg-primary/60", edge === "start" ? "left-0 rounded-l-[5px]" : "right-0 rounded-r-[5px]")}
-                      />
+                        className={cn(
+                          "absolute inset-y-0 flex w-3.5 cursor-ew-resize touch-none items-center justify-center gap-[2px]",
+                          edge === "start" ? "left-0 rounded-l-[5px]" : "right-0 rounded-r-[5px]",
+                          selected ? "bg-primary/70" : "bg-black/10 hover:bg-black/20",
+                        )}
+                      >
+                        <i className={cn("h-3 w-px rounded-full", selected ? "bg-white" : "bg-black/45")} />
+                        <i className={cn("h-3 w-px rounded-full", selected ? "bg-white" : "bg-black/45")} />
+                      </span>
                     ))}
                   </div>
                 );
