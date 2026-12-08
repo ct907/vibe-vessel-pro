@@ -96,12 +96,12 @@ export function SongAttributesMenu({ activeTab }: { activeTab: "lyrics" | "chord
 
   return (
     <>
-    <div className="relative inline-flex justify-center" ref={attrBtnRef}>
+    <div className="relative inline-flex max-w-full justify-center" ref={attrBtnRef}>
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="inline-flex items-center gap-1 mx-auto mt-0.5 type-label font-normal text-[var(--ink-soft)] hover:text-[var(--ink)] transition-colors rounded-full px-3 py-0.5"
+          className="inline-flex w-[min(80vw,1200px)] items-center justify-center gap-1 mx-auto mt-0.5 type-label font-normal text-[var(--ink-soft)] hover:text-[var(--ink)] transition-colors rounded-full px-3 py-0.5"
           style={{ background: "var(--paper-shade)" }}
           aria-label="Song attributes and settings"
         >
