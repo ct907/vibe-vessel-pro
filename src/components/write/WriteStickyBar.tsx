@@ -558,6 +558,7 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
                 Edit
               </button>
             )}
+            {!inChords && (
             <button
               type="button"
               onMouseDown={keepFocus}
@@ -570,6 +571,7 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
               <Plus className="h-3.5 w-3.5" />
               Add
             </button>
+            )}
           </div>
         </div>
       </div>
