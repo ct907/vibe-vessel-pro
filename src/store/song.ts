@@ -102,6 +102,12 @@ export interface Section {
   timeSig?: { beatsPerBar: number; beatUnit: number };
   /** Bars a line holds before added chords flow onto a new line; undefined = the Defaults page's pattern length. */
   barsPerLine?: number;
+  /**
+   * Sound layers drawn as clips under each line's chords (Chords view), by line id.
+   * A part with clips plays only inside them, even when the part is off for the
+   * section; a part without clips follows the section's on/off for the whole line.
+   */
+  layerClips?: Record<string, Partial<Record<LayerPart, LayerClip[]>>>;
   /** Where each lyric-row chord sits over its line's text (character offset), by chord id. Missing = spread over the words. */
   chordTextPos?: Record<string, number>;
   /** Optional notes/comment for this section. */
@@ -120,6 +126,13 @@ export interface Section {
    * model). 0 explicitly resets to song key.
    */
   keyChangeRootOffset?: number;
+}
+
+export type LayerPart = "pad" | "bass" | "drums";
+/** A run of bars inside one line, counted from the line's first bar. */
+export interface LayerClip {
+  start: number;
+  len: number;
 }
 
 export interface PatternChord {
@@ -446,6 +459,8 @@ export interface SongState {
    */
   addChordsFlowing: (patternId: string, chords: ChordSymbol[], lengthBeatsOverride?: number) => { patternId: string; slotIndex: number } | null;
   setSectionBarsPerLine: (sectionId: string, bars: number | null) => void;
+  /** null = the line follows the section's on/off for that part again. */
+  setLayerClips: (sectionId: string, lineId: string, part: LayerPart, clips: LayerClip[] | null) => void;
   /** Append a fresh empty pattern block to a section. Returns its id. */
   addPatternToSection: (sectionId: string) => string;
   /** Reorder a pattern block within its section (Phase 3 / Item 3). */
@@ -4002,6 +4017,21 @@ export const useSongStore = create<SongState>((rawSet, get) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     return ({ sections: nextSections, progression: workingProgression, [SSOT_MODE]: true } as any);
   }),
+
+  setLayerClips: (sectionId, lineId, part, clips) => {
+    pushHistory(get);
+    set((s) => ({
+      sections: s.sections.map((sec) => {
+        if (sec.id !== sectionId) return sec;
+        const line = { ...sec.layerClips?.[lineId] };
+        if (clips) line[part] = [...clips].sort((a, b) => a.start - b.start);
+        else delete line[part];
+        const layerClips = { ...sec.layerClips, [lineId]: line };
+        if (!Object.keys(line).length) delete layerClips[lineId];
+        return { ...sec, layerClips: Object.keys(layerClips).length ? layerClips : undefined };
+      }),
+    }));
+  },
 
   setSectionBarsPerLine: (sectionId, bars) => {
     pushHistory(get);

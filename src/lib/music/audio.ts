@@ -599,13 +599,13 @@ function renderSettings(octave = 4): RenderSettings {
   const s = useSoundStore.getState();
   const { beatsPerBar, beatUnit } = useSongStore.getState().meta;
   return {
-    pad: (sectionId) => {
+    pad: (sectionId, force) => {
       const pad = resolvePad(s, sectionId);
-      return pad.on ? { arp: pad.arp, preset: pad.preset, octave, bassOn: resolveBass(s, sectionId).on, blend: s.blend } : null;
+      return pad.on || force ? { arp: pad.arp, preset: pad.preset, octave, bassOn: resolveBass(s, sectionId).on, blend: s.blend } : null;
     },
-    bass: (sectionId) => {
+    bass: (sectionId, force) => {
       const bass = resolveBass(s, sectionId);
-      return bass.on ? bass.settings : null;
+      return bass.on || force ? bass.settings : null;
     },
     drums: (sectionId) => resolveDrums(s, sectionId),
     meter: { beatsPerBar, beatUnit },

@@ -6,6 +6,7 @@ import { usePlaybackStore } from "@/store/playback";
 import { ChordPickerSheet } from "@/components/chord/ChordPickerSheet";
 import { FocusedChordEditor } from "@/components/lyrics/FocusedChordEditor";
 import { useChordQuality } from "@/components/chord/ChordQualityRoller";
+import { SoundLayers } from "./SoundLayers";
 import { JamCanvas } from "@/components/chord/JamCanvas";
 import { FloatingChordToolbar } from "@/components/chord/FloatingChordToolbar";
 import { SpiceDropdown } from "@/components/progressions/SpiceSheet";
@@ -829,6 +830,10 @@ function PatternBlock({
         <Plus className="h-5 w-5" />
       </button>
       </div>
+
+      {pattern.lineId && (
+        <SoundLayers sectionId={pattern.sectionId ?? pattern.id} lineId={pattern.lineId} bars={Math.max(1, pattern.bars)} beatsPerBar={pattern.beatsPerBar} />
+      )}
 
       {(focused || !!activeChordInThisBlock) && (
         <div data-chord-keep className="mt-2 flex items-center gap-2">
