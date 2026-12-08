@@ -310,7 +310,7 @@ export function SoundPanel({ open, onOpenChange }: Props) {
   );
 }
 
-const PATTERN_OPTIONS: { value: ArpPattern; label: string; Icon: typeof ListIndentIncrease }[] = [
+export const PATTERN_OPTIONS: { value: ArpPattern; label: string; Icon: typeof ListIndentIncrease }[] = [
   { value: "hold",    label: "Hold",               Icon: Minus },
   { value: "all",     label: "All",                Icon: ListIndentIncrease },
   { value: "asc",     label: "Ascending",          Icon: MoveUpRight },
@@ -393,12 +393,14 @@ function TextRow<T extends string>({
   );
 }
 
-export function ArpControls({ arp, onChange: setArp }: { arp: ArpSettings; onChange: (patch: Partial<ArpSettings>) => void }) {
+export function ArpControls({ arp, onChange: setArp, hideTop }: { arp: ArpSettings; onChange: (patch: Partial<ArpSettings>) => void; hideTop?: boolean }) {
   return (
     <div className="space-y-3">
-      <Row label={<><ListIndentIncrease className="inline h-3 w-3 mr-1" />Pattern</>}>
-        <IconRow options={PATTERN_OPTIONS} value={arp.pattern} onChange={(v) => setArp({ pattern: v })} />
-      </Row>
+      {!hideTop && (
+        <Row label={<><ListIndentIncrease className="inline h-3 w-3 mr-1" />Pattern</>}>
+          <IconRow options={PATTERN_OPTIONS} value={arp.pattern} onChange={(v) => setArp({ pattern: v })} />
+        </Row>
+      )}
       {arp.pattern !== "hold" && (
         <Row label={<><LineStyle className="inline h-3 w-3 mr-1" />Pattern Repeat</>}>
           <TextRow options={REPEAT_OPTIONS} value={arp.repeat} onChange={(v) => setArp({ repeat: v })} />
@@ -464,7 +466,8 @@ export function PartOff({ part, label }: { part: PartId; label: string }) {
 
 const DENSITY_LABELS = ["", "1/2", "1/4", "1/8", "1/16"];
 
-export function DrumControls({ drums, onChange: setDrums }: { drums: DrumSettings; onChange: (patch: Partial<DrumSettings>) => void }) {
+/** `hideTop` leaves out the groove and kit controls, for a layout that shows them as quick tiles. */
+export function DrumControls({ drums, onChange: setDrums, hideTop }: { drums: DrumSettings; onChange: (patch: Partial<DrumSettings>) => void; hideTop?: boolean }) {
   const beatsPerBar = useSongStore((s) => s.meta.beatsPerBar);
   const beatUnit = useSongStore((s) => s.meta.beatUnit);
   const [fineOpen, setFineOpen] = useState(drums.density != null || drums.velocity != null);
@@ -475,6 +478,8 @@ export function DrumControls({ drums, onChange: setDrums }: { drums: DrumSetting
   const velocity = drumVelocity(drums);
   return (
     <div className="space-y-3">
+      {!hideTop && (
+        <>
       <Row label="Groove" value={drums.custom ? "edited" : undefined}>
         <div className="flex items-center gap-2">
           <Select value={genre} onValueChange={(v) => setDrums({ genre: v as DrumGenre, custom: undefined, stepVelocity: undefined })}>
@@ -500,6 +505,8 @@ export function DrumControls({ drums, onChange: setDrums }: { drums: DrumSetting
           </SelectContent>
         </Select>
       </Row>
+        </>
+      )}
       <Row label="Energy" value={fmtPct(drums.energy)}>
         <Slider
           min={0}
@@ -540,11 +547,13 @@ export function DrumControls({ drums, onChange: setDrums }: { drums: DrumSetting
   );
 }
 
-export function BassControls({ bass, onChange: setBass }: { bass: BassSettings; onChange: (patch: Partial<BassSettings>) => void }) {
+export function BassControls({ bass, onChange: setBass, hideTop }: { bass: BassSettings; onChange: (patch: Partial<BassSettings>) => void; hideTop?: boolean }) {
   const def = BASS_SOUNDS.find((b) => b.value === bass.sound) ?? BASS_SOUNDS[0];
   const [editorOpen, setEditorOpen] = useState(false);
   return (
     <div className="space-y-3">
+      {!hideTop && (
+        <>
       <Row label="Sound">
         <div className="flex items-center gap-2">
           <Select value={bass.sound} onValueChange={(v) => setBass({ sound: v as BassSound })}>
@@ -558,9 +567,13 @@ export function BassControls({ bass, onChange: setBass }: { bass: BassSettings; 
           </Button>
         </div>
       </Row>
+        </>
+      )}
       <Row label={def.toneLabel} value={fmtPct(bass.tone)}>
         <Slider min={0} max={1} step={0.01} value={[bass.tone]} onValueChange={([v]) => setBass({ tone: v })} />
       </Row>
+      {!hideTop && (
+        <>
       <Row label="Pattern" value={bass.custom ? "edited" : BASS_PATTERN_OPTIONS.find((o) => o.value === bass.pattern)?.label}>
         <IconRow options={BASS_PATTERN_OPTIONS} value={bass.custom ? undefined : bass.pattern} onChange={(v) => setBass({ pattern: v, custom: undefined })} />
       </Row>
@@ -568,6 +581,8 @@ export function BassControls({ bass, onChange: setBass }: { bass: BassSettings; 
         <Grid3x3 className="h-4 w-4" /> {bass.custom ? "Edit your bass line" : "Edit bass line"}
       </Button>
       <BassStepEditor bass={bass} onChange={setBass} open={editorOpen} onOpenChange={setEditorOpen} />
+        </>
+      )}
       {!bass.custom && bass.pattern !== "hold" && bass.pattern !== "followKick" && (
         <Row label="Rate">
           <TextRow options={BASS_RATE_OPTIONS} value={bass.rate} onChange={(v) => setBass({ rate: v })} />

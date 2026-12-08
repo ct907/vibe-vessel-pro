@@ -286,7 +286,6 @@ function PatternBlock({
   // Total pattern blocks across the entire song — used to decide whether
   // *any* pattern block is allowed to be deleted (we only forbid deleting
   // the very last remaining block in the whole song).
-  const totalBlocksInSong = useSongStore((s) => s.progression.length);
   const sortedChords = ownerSection
     ? getPatternChordsViaSSOT(ownerSection, pattern)
     : [...pattern.chords].sort((a, b) => a.startBeat - b.startBeat);
@@ -302,7 +301,6 @@ function PatternBlock({
   // down as it shrinks, so it only needs a 1-bar floor; a not-yet-locked
   // block can't shrink below its (non-scaling) content.
   const minLockBeats = minLockBeatsForPattern(pattern);
-  const canDeleteThisBlock = totalBlocksInSong > 1;
   // Crop-to-fit: effective played length (capped at capacity). When cropped,
   // the grid is drawn shrunk to this many beats while the card keeps its width.
   const isCropped = pattern.playBeats != null;
@@ -473,21 +471,6 @@ function PatternBlock({
               title={isCropped ? "Restore full length" : "Crop to fit"}
             >
               {isCropped ? <Maximize2 className="h-4 w-4" /> : <Scissors className="h-4 w-4" />}
-            </button>
-          )}
-          {canDeleteThisBlock && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onRequestDeleteBlock(pattern.id);
-              }}
-              className="h-8 w-8 inline-flex items-center justify-center rounded-md transition-colors text-[var(--ink-soft)] hover:text-destructive"
-              style={{ background: "var(--paper-shade)" }}
-              aria-label="Delete this block"
-              title="Delete this block"
-            >
-              <Trash2 className="h-4 w-4" />
             </button>
           )}
         </div>
@@ -1996,6 +1979,7 @@ export function ProgressionsTab({ onSwitchTab: _onSwitchTab, showOnboarding = tr
     const onPointerDown = (e: PointerEvent) => {
       if (useUIStore.getState().focusedEditorOpen) return;
       const t = e.target as HTMLElement | null;
+      if (t?.closest("[data-edit-bar]")) return;
       if (t?.closest('[data-section-id],[data-chord-keep],[role="dialog"],[role="listbox"],[role="menu"],[data-radix-popper-content-wrapper]')) {
         if (!t.closest('[data-pattern-block]')) setFocusedBlockId(null);
         return;
@@ -2121,6 +2105,23 @@ export function ProgressionsTab({ onSwitchTab: _onSwitchTab, showOnboarding = tr
       duration: 6000,
     });
   };
+
+  // The bottom bar's Edit button acts on what is focused here.
+  const focusedBlockOwner = progression.find((p) => p.id === focusedBlockId);
+  const activeSectionForEdit =
+    focusedSectionId ??
+    (focusedBlockOwner ? focusedBlockOwner.sectionId ?? focusedBlockOwner.id : null) ??
+    (activeChordId ? sections.find((sec) => sec.chords.some((c) => c.id === activeChordId))?.id ?? null : null);
+  useEffect(() => {
+    if (activeSectionForEdit) useUIStore.getState().setActiveSectionId(activeSectionForEdit);
+  }, [activeSectionForEdit]);
+  const deletableBlockId = progression.length > 1 && focusedBlockOwner ? focusedBlockOwner.id : null;
+  const requestDeleteBlockRef = useRef(requestDeleteBlock);
+  requestDeleteBlockRef.current = requestDeleteBlock;
+  useEffect(() => {
+    useUIStore.getState().setFocusedBlockDelete(deletableBlockId ? () => requestDeleteBlockRef.current(deletableBlockId) : null);
+    return () => useUIStore.getState().setFocusedBlockDelete(null);
+  }, [deletableBlockId]);
 
   return (
     <div
