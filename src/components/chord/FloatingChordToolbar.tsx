@@ -81,6 +81,8 @@ export interface FloatingChordToolbarProps {
   onExitEdit: () => void;
 }
 
+const MENU_BG = "color-mix(in oklch, var(--paper-shade) 78%, var(--cocoa-soft))";
+
 const ANIM_STYLE: React.CSSProperties = {
   transitionProperty: "transform, opacity",
   transitionDuration: "400ms",
@@ -185,6 +187,23 @@ export function FloatingChordToolbar({
   }, [effectiveExpanded, setToolbarExpanded, setMultiSelectMode]);
 
   useSidePanel(docked && effectiveExpanded, panelW);
+
+  // The docked panel starts under the header banner (Lyrics / Chords / Record) while it's on screen.
+  const [panelTop, setPanelTop] = useState(0);
+  useEffect(() => {
+    if (!docked || !effectiveExpanded) return;
+    const update = () => {
+      const bottom = document.querySelector("[data-app-header]")?.getBoundingClientRect().bottom ?? 0;
+      setPanelTop(Math.max(0, Math.round(bottom)));
+    };
+    update();
+    window.addEventListener("scroll", update, { capture: true, passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update, { capture: true });
+      window.removeEventListener("resize", update);
+    };
+  }, [docked, effectiveExpanded]);
 
   useEffect(() => () => {
     setToolbarExpanded(false);
@@ -410,10 +429,11 @@ export function FloatingChordToolbar({
         data-chord-keep
         role="toolbar"
         aria-label="Chord editing toolbar"
-        style={{ ...ANIM_STYLE, width: panelW }}
+        style={{ ...ANIM_STYLE, width: panelW, top: panelTop, background: MENU_BG }}
         className={cn(
-          "fixed inset-y-0 right-0 z-[55] flex flex-col overflow-y-auto border-l shadow-lg",
-          "bg-[var(--paper-card)] dark:bg-[var(--cocoa-soft)] dark:text-[var(--cocoa-foreground)]",
+          "fixed bottom-0 right-0 z-[55] flex flex-col overflow-y-auto border-l shadow-lg",
+          panelTop > 0 && "rounded-tl-2xl border-t",
+          "dark:!bg-[var(--cocoa-soft)] dark:text-[var(--cocoa-foreground)]",
           effectiveExpanded ? "translate-x-0 opacity-100" : "translate-x-full opacity-0 pointer-events-none",
         )}
       >
@@ -478,10 +498,10 @@ export function FloatingChordToolbar({
       <div
         role="toolbar"
         aria-label="Chord editing toolbar"
-        style={ANIM_STYLE}
+        style={{ ...ANIM_STYLE, background: MENU_BG }}
         className={cn(
           "absolute bottom-0 left-1/2 -translate-x-1/2 origin-bottom pointer-events-auto",
-          "rounded-2xl border bg-[var(--paper-card)] dark:bg-[var(--cocoa-soft)] dark:text-[var(--cocoa-foreground)] shadow-lg overflow-hidden",
+          "rounded-2xl border dark:!bg-[var(--cocoa-soft)] dark:text-[var(--cocoa-foreground)] shadow-lg overflow-hidden",
           "w-[22rem] max-w-[calc(100vw-2rem)]",
           effectiveExpanded ? "scale-100 opacity-100" : "scale-0 opacity-0 pointer-events-none",
         )}
