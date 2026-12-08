@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Slider } from "@/components/ui/slider";
-import { Check, ChevronDown, Volume2 } from "lucide-react";
+import { Brush, Check, ChevronDown, ChevronsDownUp, ChevronsUpDown, Volume2 } from "lucide-react";
 import { useSongStore } from "@/store/song";
 import { useMetronomeStore } from "@/store/metronome";
 import { previewClick } from "@/lib/audio/metronome";
@@ -23,8 +23,14 @@ import { AnchoredCoachMark } from "@/components/onboarding/OnboardingCoachMark";
 
 const fmtOffset = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
-export function SongAttributesMenu() {
+export function SongAttributesMenu({ activeTab }: { activeTab: "lyrics" | "chords" | "progressions" | "recordings" | "voicekey" }) {
   const meta = useSongStore((s) => s.meta);
+  const sections = useSongStore((s) => s.sections);
+  const setAllSectionsCollapsed = useSongStore((s) => s.setAllSectionsCollapsed);
+  const formatChordsInSong = useSongStore((s) => s.formatChordsInSong);
+  const allCollapsed = sections.length > 0 && sections.every((s) => s.collapsed);
+  const canFormat = sections.some((s) => s.lines.some((l) => l.chords.length > 0));
+  const canCollapse = activeTab === "lyrics" || activeTab === "progressions";
   const setKey = useSongStore((s) => s.setKey);
   const setBpm = useSongStore((s) => s.setBpm);
   const transposeSong = useSongStore((s) => s.transposeSong);
@@ -103,10 +109,10 @@ export function SongAttributesMenu() {
           <ChevronDown className="h-3 w-3 opacity-70" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="center" className="w-72">
+      <PopoverContent align="center" className="w-[min(80vw,1200px)] max-w-none">
         <div className="text-sm font-semibold mb-1 px-1">Song settings</div>
         <div className="h-px bg-border mb-2" />
-        <div className="p-2 flex flex-col gap-3">
+        <div className="p-2 flex flex-col gap-3 md:grid md:grid-cols-2 md:gap-x-10 md:gap-y-4 md:items-start">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs uppercase tracking-wide text-muted-foreground">Key<span className="block normal-case tracking-normal text-[11px]">Moves all chords</span></span>
             <div className="flex items-center gap-1">
@@ -239,6 +245,16 @@ export function SongAttributesMenu() {
             </div>
           </div>
         </div>
+
+          <div className="flex flex-wrap gap-2 pt-2 border-t border-border">
+            <Button variant="outline" size="sm" disabled={activeTab !== "lyrics" || !canFormat} onClick={() => formatChordsInSong()}>
+              <Brush className="h-4 w-4" /> Format chords
+            </Button>
+            <Button variant="outline" size="sm" disabled={!canCollapse} onClick={() => setAllSectionsCollapsed(!allCollapsed)}>
+              {allCollapsed ? <ChevronsUpDown className="h-4 w-4" /> : <ChevronsDownUp className="h-4 w-4" />}
+              {allCollapsed ? "Expand all sections" : "Collapse all sections"}
+            </Button>
+          </div>
 
           <div className="pt-2 border-t border-border">
             <button

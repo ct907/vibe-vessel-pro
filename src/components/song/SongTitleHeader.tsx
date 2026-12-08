@@ -1,12 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
 import { useSongStore } from "@/store/song";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { MoreVertical, Brush, ChevronsDownUp, ChevronsUpDown, ArrowUpDown } from "lucide-react";
 import { SongAttributesMenu } from "./SongAttributesMenu";
 
 interface Props {
@@ -20,9 +13,6 @@ export function SongTitleHeader({ activeTab, metaSlot }: Props) {
   const meta = useSongStore((s) => s.meta);
   const setTitle = useSongStore((s) => s.setTitle);
   const setDescription = useSongStore((s) => s.setDescription);
-  const sections = useSongStore((s) => s.sections);
-  const setAllSectionsCollapsed = useSongStore((s) => s.setAllSectionsCollapsed);
-  const formatChordsInSong = useSongStore((s) => s.formatChordsInSong);
 
   const taRef = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
@@ -40,9 +30,6 @@ export function SongTitleHeader({ activeTab, metaSlot }: Props) {
     ta.style.height = `${ta.scrollHeight}px`;
   }, [meta.description]);
 
-  const allCollapsed = sections.length > 0 && sections.every((s) => s.collapsed);
-  const canFormat = sections.some((s) => s.lines.some((l) => l.chords.length > 0));
-  const showSort = activeTab === "lyrics" || activeTab === "progressions";
 
   return (
     <div className="mx-auto w-full max-w-6xl pr-4 pt-4">
@@ -55,39 +42,6 @@ export function SongTitleHeader({ activeTab, metaSlot }: Props) {
           rows={1}
           className="w-full min-w-0 resize-none overflow-hidden bg-transparent border-0 outline-none font-display type-title leading-tight text-foreground placeholder:text-muted-foreground/50 px-10 py-1 break-words text-center font-bold mt-1.5"
         />
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              className="btn-sculpt-cream inline-flex items-center justify-center rounded-lg h-9 w-9 absolute -right-4 top-2 z-10"
-              aria-label="Song actions"
-            >
-              <MoreVertical className="h-5 w-5" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuItem
-              disabled={activeTab !== "lyrics" || !canFormat}
-              onClick={() => formatChordsInSong()}
-            >
-              <Brush className="h-4 w-4" /> Format chords
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              disabled={activeTab !== "lyrics" && activeTab !== "progressions"}
-              onClick={() => setAllSectionsCollapsed(!allCollapsed)}
-            >
-              {allCollapsed ? (
-                <>
-                  <ChevronsUpDown className="h-4 w-4" /> Expand all sections
-                </>
-              ) : (
-                <>
-                  <ChevronsDownUp className="h-4 w-4" /> Collapse all sections
-                </>
-              )}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
       </div>
       <textarea
         ref={descRef}
@@ -98,7 +52,7 @@ export function SongTitleHeader({ activeTab, metaSlot }: Props) {
         className="w-full min-w-0 resize-none overflow-hidden bg-transparent border-0 outline-none type-label leading-snug text-ink-soft placeholder:text-muted-foreground/50 px-0 pb-1 break-words text-center"
       />
       <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
-        <SongAttributesMenu />
+        <SongAttributesMenu activeTab={activeTab} />
         {metaSlot}
       </div>
     </div>

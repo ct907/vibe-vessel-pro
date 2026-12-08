@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { DRUM_LANES, GROOVES, grooveLanes, stepsPerBar } from "@/lib/music/grooves";
-import { bassNotes, drumDensity, drumHits, drumVelocity, laneOf, type SectionSpan } from "@/lib/music/arrangement";
+import { padNotes, bassNotes, drumDensity, drumHits, drumVelocity, laneOf, type SectionSpan } from "@/lib/music/arrangement";
 import { DRUM_KITS, renderLane } from "@/lib/audio/drums";
 import { parseChord } from "@/lib/music/chords";
-import { DEFAULT_BASS, DEFAULT_DRUMS, type DrumSettings } from "@/store/sound";
+import { DEFAULT_ARP, DEFAULT_BASS, DEFAULT_DRUMS, blendedADSR, type DrumSettings } from "@/store/sound";
 
 const fourFour = { beatsPerBar: 4, beatUnit: 4 };
 const span = (beats: number, blockBeats = [beats]): SectionSpan => {
@@ -155,5 +155,23 @@ describe("bass sheet", () => {
     expect(notes[1].midi - notes[0].midi).toBe(7);
     expect(notes[0].lengthBeats).toBe(1);
     expect(notes[0].velocity).toBeGreaterThan(notes[1].velocity);
+  });
+});
+
+describe("pad blend", () => {
+  const pad = { arp: { ...DEFAULT_ARP, pattern: "hold" as const }, octave: 4, bassOn: false };
+  const a = { chord: parseChord("C")!, startBeat: 0, lengthBeats: 4 };
+  const b = { chord: parseChord("F")!, startBeat: 4, lengthBeats: 4 };
+  it("rings each chord on into the next one's attack", () => {
+    expect(padNotes(a, pad, fourFour, b)[0].lengthBeats).toBe(4);
+    expect(padNotes(a, { ...pad, blend: 1 }, fourFour, b)[0].lengthBeats).toBe(5.5);
+    expect(padNotes(b, { ...pad, blend: 1 }, fourFour, undefined)[0].lengthBeats).toBe(4);
+  });
+  it("lengthens the attack and release", () => {
+    const base = { attack: 0.01, decay: 0.5, sustain: 0.5, release: 1 };
+    expect(blendedADSR(base, 0)).toEqual(base);
+    const e = blendedADSR(base, 1);
+    expect(e.attack).toBeCloseTo(1.8);
+    expect(e.release).toBeCloseTo(4.5);
   });
 });

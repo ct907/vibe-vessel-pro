@@ -71,6 +71,9 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
   const [editOpen, setEditOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const inLyrics = useUIStore((s) => s.mode === "write");
+  const inChords = useUIStore((s) => s.mode === "arrange" && s.arrangeView === "chords");
+  const canEdit = inLyrics || inChords;
+  const focusedBlockDelete = useUIStore((s) => s.focusedBlockDelete);
   const activeSectionId = useUIStore((s) => s.activeSectionId);
   const sections = useSongStore((s) => s.sections);
   const active = sections.find((x) => x.id === activeSectionId) ?? null;
@@ -223,6 +226,7 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
 
   return (
     <div
+      data-edit-bar
       className="fixed left-0 right-0 z-[45] transition-[bottom] duration-150"
       style={{
         bottom: keyboardOffset,
@@ -327,7 +331,7 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
             </div>
           </div>
         )}
-        {editOpen && active && inLyrics && !lineSel && (
+        {editOpen && active && canEdit && !lineSel && (
           <div
             className="animate-in slide-in-from-bottom-2 duration-200 md:absolute md:bottom-full md:left-1/2 md:-translate-x-1/2 md:mb-3 md:rounded-2xl md:border md:border-border/60 md:shadow-lg"
             style={{ background: "var(--cocoa-deep)" }}
@@ -346,6 +350,7 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
                     {t === "pre-chorus" ? "Pre-Chorus" : t}
                   </button>
                 ))}
+                {inLyrics && (
                 <button
                   type="button"
                   onClick={() => { setEditOpen(false); useUIStore.getState().setSectionRequest({ sectionId: active.id, kind: "rename" }); }}
@@ -354,9 +359,11 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
                 >
                   <Type className="h-4 w-4" />{active.type === "custom" ? "Rename…" : "Custom…"}
                 </button>
+                )}
               </div>
               <div className="flex flex-wrap items-center justify-center gap-2">
                 <TimeSigPicker sectionId={active.id} className="btn-sculpt-cream border-0 w-[88px]" />
+                {inLyrics && (
                 <button
                   type="button"
                   disabled={activeIndex <= 0}
@@ -366,6 +373,8 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
                 >
                   <KeyRound className="h-4 w-4" />Key change
                 </button>
+                )}
+                {inLyrics && (
                 <button
                   type="button"
                   onClick={() => { setEditOpen(false); useUIStore.getState().setSectionRequest({ sectionId: active.id, kind: "sound" }); }}
@@ -373,6 +382,7 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
                 >
                   <SlidersHorizontal className="h-4 w-4" />Sound
                 </button>
+                )}
                 <button
                   type="button"
                   aria-pressed={!!active.notesOpen}
@@ -414,6 +424,7 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
                 >
                   <Copy className="h-4 w-4" />Duplicate
                 </button>
+                {inLyrics && (
                 <button
                   type="button"
                   disabled={splitIndex <= 0}
@@ -426,6 +437,18 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
                 >
                   <SplitSquareVertical className="h-4 w-4" />Split here
                 </button>
+                )}
+                {inChords && (
+                  <button
+                    type="button"
+                    disabled={!focusedBlockDelete}
+                    onClick={() => { focusedBlockDelete?.(); setEditOpen(false); }}
+                    title={focusedBlockDelete ? "Delete the selected line and its lyric line" : "Tap a line first"}
+                    className="inline-flex h-9 items-center gap-1 rounded-lg bg-destructive px-3 type-label font-semibold text-[var(--destructive-foreground)] disabled:opacity-40"
+                  >
+                    <Trash2 className="h-4 w-4" />Delete line
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={sections.length <= 1}
@@ -520,7 +543,7 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
               {pending ? "Saving…" : starting ? "Starting…" : recording ? `Stop · ${fmtElapsed(elapsed)}` : "Record Voice"}
             </button>
 
-            {inLyrics && sections.length > 0 && (
+            {canEdit && sections.length > 0 && (
               <button
                 type="button"
                 onMouseDown={keepFocus}
