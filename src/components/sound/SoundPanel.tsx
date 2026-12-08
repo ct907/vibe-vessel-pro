@@ -165,6 +165,9 @@ export function SoundPanel({ open, onOpenChange }: Props) {
                 </Row>
               </section>
               <Section title="Envelope (ADSR)">
+                <Row label="Blend" value={s.blend > 0 ? fmtPct(s.blend) : "off"}>
+                  <Slider min={0} max={1} step={0.01} value={[s.blend]} onValueChange={([v]) => s.setBlend(v)} aria-label="Blend chords together" />
+                </Row>
                 <Row label="Attack" value={fmtSec(s.adsr.attack)}>
                   <Slider min={0.001} max={4} step={0.005} value={[s.adsr.attack]} onValueChange={([v]) => s.setADSR({ attack: v })} />
                 </Row>

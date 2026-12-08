@@ -206,6 +206,8 @@ export interface SoundSettings {
   bpmRamp: boolean;   // optional: smooth tempo changes
   highLatencyMode: boolean; // use "playback" latencyHint for Bluetooth audio
   adsr: ADSR;
+  /** 0..1: pad chords melt into each other (longer attack and release, shared notes held through). */
+  blend: number;
   eq: EQ3;
   fx: FX;
   arp: ArpSettings;
@@ -237,6 +239,7 @@ export const DEFAULT_SOUND: SoundSettings = {
   bpmRamp: true,
   highLatencyMode: false,
   adsr: { ...PRESET_DEFAULTS.rhodes },
+  blend: 0,
   eq: { low: 0, mid: 0, high: 0 },
   fx: {
     delayWet: 0, delayTime: 0.25, delaySync: true, delayDivision: "1/8",
@@ -255,6 +258,7 @@ interface SoundState extends SoundSettings {
   setPreset: (p: SoundPreset) => void;
   setTimbre: (v: number) => void;
   setADSR: (patch: Partial<ADSR>) => void;
+  setBlend: (blend: number) => void;
   setEQ: (patch: Partial<EQ3>) => void;
   setFX: (patch: Partial<FX>) => void;
   setVolume: (v: number) => void;
@@ -287,6 +291,7 @@ export const useSoundStore = create<SoundState>((set, get) => ({
     timbre: PRESET_BY_VALUE[p].timbreDefault,
   }),
   setTimbre: (v) => set({ timbre: Math.max(0, Math.min(1, v)) }),
+  setBlend: (blend) => set({ blend }),
   setADSR: (patch) => set((s) => ({ adsr: { ...s.adsr, ...patch } })),
   setEQ: (patch) => set((s) => ({ eq: { ...s.eq, ...patch } })),
   setFX: (patch) => set((s) => ({ fx: { ...s.fx, ...patch } })),
@@ -338,6 +343,7 @@ export const useSoundStore = create<SoundState>((set, get) => ({
       bpmRamp: data.bpmRamp ?? DEFAULT_SOUND.bpmRamp,
       highLatencyMode: data.highLatencyMode ?? DEFAULT_SOUND.highLatencyMode,
       adsr: { ...PRESET_DEFAULTS[preset], ...(data.adsr ?? {}) },
+      blend: data.blend ?? 0,
       eq: { ...DEFAULT_SOUND.eq, ...(data.eq ?? {}) },
       fx: { ...DEFAULT_SOUND.fx, ...(data.fx ?? {}) },
       drums: { ...DEFAULT_DRUMS, ...(data.drums ?? {}) },
@@ -346,8 +352,8 @@ export const useSoundStore = create<SoundState>((set, get) => ({
     });
   },
   toJSON: () => {
-    const { preset, volume, timbre, bpmRamp, highLatencyMode, adsr, eq, fx, arp, bass, drums, mix, sectionSound } = get();
-    return { preset, volume, timbre, bpmRamp, highLatencyMode, adsr, eq, fx, arp, bass, drums, mix, sectionSound };
+    const { preset, volume, timbre, bpmRamp, highLatencyMode, adsr, blend, eq, fx, arp, bass, drums, mix, sectionSound } = get();
+    return { preset, volume, timbre, bpmRamp, highLatencyMode, adsr, blend, eq, fx, arp, bass, drums, mix, sectionSound };
   },
 }));
 
@@ -391,6 +397,16 @@ export function resolvePad(s: SoundSettings, sectionId?: string): ResolvedPad {
     on: o?.on ?? s.mix.pad.on,
     preset: o?.preset && PRESET_BY_VALUE[o.preset] ? o.preset : s.preset,
     arp: { ...s.arp, ...defined(o?.arp ?? {}) },
+  };
+}
+
+/** Blend stretches the attack toward 1.8 s and the release toward 4.5 s, so a chord fades in under the one fading out. */
+export function blendedADSR(adsr: ADSR, blend: number): ADSR {
+  if (blend <= 0) return adsr;
+  return {
+    ...adsr,
+    attack: adsr.attack + blend * Math.max(0, 1.8 - adsr.attack),
+    release: adsr.release + blend * Math.max(0, 4.5 - adsr.release),
   };
 }
 

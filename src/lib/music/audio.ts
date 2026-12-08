@@ -7,6 +7,7 @@
 
 import { ChordSymbol, chordToMidi, midiToFreq } from "./chords";
 import {
+  blendedADSR,
   presetVoice,
   resolveBass,
   resolveDrums,
@@ -137,6 +138,8 @@ interface LiveVoice {
 
 /** Pad voices only: the bass is monophonic and drum hits end by themselves. */
 const MAX_VOICES = 20;
+/** Long blended tails stack up, so Blend gets more voices. */
+const MAX_VOICES_BLEND = 32;
 const BASS_HANDOFF = 0.015;
 /** Below this (~-60 dB of the voice's peak) a voice no longer counts as playing. */
 const AUDIBLE = 0.001;
@@ -166,7 +169,9 @@ function makeRoom(at: number, freq: number, owner: Owner, part: VoicePart) {
     }
     return;
   }
-  const { attack } = useSoundStore.getState().adsr;
+  const { adsr, blend } = useSoundStore.getState();
+  const attack = blendedADSR(adsr, blend).attack;
+  const cap = blend > 0 ? MAX_VOICES_BLEND : MAX_VOICES;
   // A re-struck pitch replaces its own ringing tail, like a re-struck string.
   // The old note crossfades over the new note's attack so slow pads don't dip.
   for (const l of liveVoices) {
@@ -178,7 +183,7 @@ function makeRoom(at: number, freq: number, owner: Owner, part: VoicePart) {
   const sounding = liveVoices.filter((l) => l.part === "pad" && l.v.levelAt(at) > AUDIBLE);
   audioStats.peakVoices = Math.max(audioStats.peakVoices, sounding.length + 1);
   const candidates = sounding.filter((l) => !l.held).sort((a, b) => a.v.levelAt(at) - b.v.levelAt(at));
-  for (let n = sounding.length + 1 - MAX_VOICES; n > 0 && candidates.length; n--) {
+  for (let n = sounding.length + 1 - cap; n > 0 && candidates.length; n--) {
     const victim = candidates.shift()!;
     if (victim.v.levelAt(at) > 0.01) audioStats.audibleSteals++;
     const from = Math.max(now, at - STEAL_FADE);
@@ -204,7 +209,8 @@ function spawnNote(
     v = makeBassVoice({ ctx: chain.ctx, destination: chain.bassBus, sound: (sound as BassSound) ?? s.bass.sound, tone: s.bass.tone, freq, velocity });
   } else {
     const preset = (sound as SoundPreset) ?? s.preset;
-    v = makeVoice({ ctx: chain.ctx, destination: chain.padBus, preset, ...presetVoice(s, preset), freq, velocity });
+    const pv = presetVoice(s, preset);
+    v = makeVoice({ ctx: chain.ctx, destination: chain.padBus, preset, ...pv, adsr: blendedADSR(pv.adsr, s.blend), freq, velocity });
   }
   v.start(startAt);
   if (releaseAt !== null) v.release(releaseAt);
@@ -595,7 +601,7 @@ function renderSettings(octave = 4): RenderSettings {
   return {
     pad: (sectionId) => {
       const pad = resolvePad(s, sectionId);
-      return pad.on ? { arp: pad.arp, preset: pad.preset, octave, bassOn: resolveBass(s, sectionId).on } : null;
+      return pad.on ? { arp: pad.arp, preset: pad.preset, octave, bassOn: resolveBass(s, sectionId).on, blend: s.blend } : null;
     },
     bass: (sectionId) => {
       const bass = resolveBass(s, sectionId);

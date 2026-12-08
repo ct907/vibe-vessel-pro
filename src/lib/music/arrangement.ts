@@ -185,10 +185,14 @@ export interface PadSettings {
   octave: number;
   /** The Bass part is playing, so it takes the slash-chord bass note. */
   bassOn: boolean;
+  /** 0..1: held chords carry shared notes through and overlap the next chord. */
+  blend?: number;
 }
 
 /** The chord part for one chord: held, re-struck or arpeggiated. */
-export function padNotes(ev: ChordEvent, pad: PadSettings, meter: Meter): PlayNote[] {
+const touches = (a: ChordEvent, b: ChordEvent) => Math.abs(a.startBeat + a.lengthBeats - b.startBeat) < 1e-6;
+
+export function padNotes(ev: ChordEvent, pad: PadSettings, meter: Meter, next?: ChordEvent): PlayNote[] {
   const out: PlayNote[] = [];
   const octave = ev.chord.octave ?? pad.octave;
   // chordToMidi puts a slash bass at notes[0], an octave below.
@@ -200,7 +204,10 @@ export function padNotes(ev: ChordEvent, pad: PadSettings, meter: Meter): PlayNo
   const { arp } = pad;
   if (arp.pattern === "hold") {
     const velocity = Math.min(1, 1.4 / Math.sqrt(chord.length));
-    for (const midi of chord) out.push({ part: "pad", midi, startBeat: start, lengthBeats: len, velocity, sound });
+    const blend = pad.blend ?? 0;
+    // Each chord rings on into the next one's attack; a pitch they share is crossfaded by the voice manager.
+    const overlap = blend > 0 && next && touches(ev, next) ? blend * 1.5 : 0;
+    for (const midi of chord) out.push({ part: "pad", midi, startBeat: start, lengthBeats: len + overlap, velocity, sound });
     return out;
   }
   const melody = slash != null ? all.slice(1) : all;
@@ -418,7 +425,7 @@ export function renderTrack(arr: Arrangement | null, loopBeats: number, s: Rende
   kicks.sort((a, b) => a - b);
   chords.forEach((ev, i) => {
     const pad = s.pad(ev.sectionId);
-    if (pad) notes.push(...padNotes(ev, pad, s.meter));
+    if (pad) notes.push(...padNotes(ev, pad, s.meter, chords[i + 1]));
     const bass = s.bass(ev.sectionId);
     if (bass) notes.push(...bassNotes(ev, chords[i + 1] ?? chords[0], bass, kicks, s.meter.beatUnit / 16));
   });
