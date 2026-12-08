@@ -472,18 +472,23 @@ function LineRow({
 
   useLayoutEffect(() => {
     const measure = () => {
-      // Secondary rule: when chords would crowd, open up the gaps between words (never past 24px).
+      // Like a chord sheet: the lyric keeps its natural spacing and each chord sits over its word.
+      // Only chips that would touch push apart, by their real widths; if that would leave a chord
+      // a long way past its word, the gaps between words open up a little (never past 8px).
+      const row = chordRowRef.current;
+      const widths = row ? Array.from(row.querySelectorAll<HTMLElement>("[data-chip-anchor]")).map((el) => (el.firstElementChild as HTMLElement | null)?.offsetWidth || 32) : [];
+      const need = (i: number) => ((widths[i - 1] ?? 32) + (widths[i] ?? 32)) / 2 + 6;
       const flat = textPositions.map((p) => xOfPos(p, 0));
       let ws = 0;
       for (let i = 1; i < flat.length; i++) {
         const spaces = (line.text.slice(Math.max(0, textPositions[i - 1]), textPositions[i]).match(/ /g) ?? []).length;
-        if (spaces > 0) ws = Math.max(ws, (CHIP_GAP - (flat[i] - flat[i - 1])) / spaces);
+        if (spaces > 0) ws = Math.max(ws, (need(i) - (flat[i] - flat[i - 1]) - 12) / spaces);
       }
-      ws = Math.min(24, Math.max(0, Math.ceil(ws)));
+      ws = Math.min(8, Math.max(0, Math.ceil(ws)));
       setWordSpacing((prev) => (prev === ws ? prev : ws));
       const raw = textPositions.map((p) => xOfPos(p, ws));
       const out: number[] = [];
-      raw.forEach((x, i) => out.push(Math.max(x, i ? out[i - 1] + CHIP_GAP : x)));
+      raw.forEach((x, i) => out.push(Math.max(x, i ? out[i - 1] + need(i) : x)));
       setChordXs((prev) => (prev.length === out.length && prev.every((v, i) => Math.abs(v - out[i]) < 0.5) ? prev : out));
     };
     measure();
