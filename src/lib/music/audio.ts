@@ -12,6 +12,7 @@ import {
   resolveDrums,
   resolvePad,
   useSoundStore,
+  type BassSettings,
   type BassSound,
   type DrumSettings,
   type EQ3,
@@ -27,6 +28,7 @@ import { scheduleClick } from "@/lib/audio/metronome";
 import { chokeHit, playHit, warmKit, type DrumKit, type Hit } from "@/lib/audio/drums";
 import { DRUM_LANES } from "./grooves";
 import {
+  bassNotes,
   drumHits,
   renderTrack,
   windowEvents,
@@ -252,6 +254,78 @@ export async function previewBass(sound?: BassSound): Promise<void> {
   await ensureAudio();
   const t = getAudioContext().currentTime + 0.01;
   [36, 43, 48, 43].forEach((midi, i) => spawnNote(midiToFreq(midi), t + i * 0.3, t + i * 0.3 + 0.28, 0.9, "audition", "bass", sound));
+}
+
+/**
+ * Loops a short pattern on its own, apart from the song's transport, and reports
+ * the playhead in beats (-1 when stopped). `notes` is read again every pass, so
+ * edits are heard on the next loop; `play` gets each note's AudioContext time.
+ */
+async function runSolo(
+  loopBeats: number,
+  notes: () => PlayNote[],
+  play: (n: PlayNote, when: number, beatSec: number) => void,
+  onBeat: (beat: number) => void,
+): Promise<() => void> {
+  await ensureAudio();
+  const ac = getAudioContext();
+  const beatSec = 60 / useSongStore.getState().meta.bpm;
+  const t0 = ac.currentTime + 0.08;
+  let nextPass = t0;
+  let queue: { at: number; n: PlayNote }[] = [];
+  const tick = () => {
+    while (nextPass < ac.currentTime + 0.3) {
+      for (const n of notes()) queue.push({ at: nextPass + n.startBeat * beatSec, n });
+      nextPass += loopBeats * beatSec;
+      queue.sort((a, b) => a.at - b.at);
+    }
+    while (queue.length && queue[0].at < ac.currentTime + 0.3) {
+      const { at, n } = queue.shift()!;
+      if (at >= ac.currentTime - 0.02) play(n, at, beatSec);
+    }
+  };
+  tick();
+  const timer = setInterval(tick, 50);
+  let raf = 0;
+  const frame = () => {
+    onBeat(ac.currentTime < t0 ? -1 : ((ac.currentTime - t0) / beatSec) % loopBeats);
+    raf = requestAnimationFrame(frame);
+  };
+  frame();
+  return () => {
+    clearInterval(timer);
+    cancelAnimationFrame(raf);
+    queue = [];
+    onBeat(-1);
+  };
+}
+
+/** The drum part alone, looping `bars` bars of the groove. */
+export async function startDrumSolo(getDrums: () => DrumSettings, bars: number, onBeat: (beat: number) => void): Promise<() => void> {
+  const { beatsPerBar, beatUnit } = useSongStore.getState().meta;
+  const chain = getMasterChain();
+  const loopBeats = beatsPerBar * bars;
+  const span = { sectionId: "", startBeat: 0, lengthBeats: loopBeats, blocks: [{ startBeat: 0, lengthBeats: loopBeats, beatsPerBar }] };
+  warmKit(chain.ctx, getDrums().kit, DRUM_LANES);
+  return runSolo(
+    loopBeats,
+    () => drumHits(span, getDrums(), { beatsPerBar, beatUnit }),
+    (n, when) => playHit(chain.ctx, chain.drumBus, getDrums().kit, DRUM_LANES[n.midi], when, n.velocity),
+    onBeat,
+  );
+}
+
+/** The bass part alone: one bar on `chord`, repeating. */
+export async function startBassSolo(getBass: () => BassSettings, chord: ChordSymbol, onBeat: (beat: number) => void): Promise<() => void> {
+  const { beatsPerBar, beatUnit } = useSongStore.getState().meta;
+  const stepBeats = beatUnit / 16;
+  const loopBeats = (getBass().custom?.length ?? 0) * stepBeats || beatsPerBar;
+  return runSolo(
+    loopBeats,
+    () => bassNotes({ chord, startBeat: 0, lengthBeats: loopBeats }, undefined, getBass(), [], stepBeats),
+    (n, when, beatSec) => spawnNote(midiToFreq(n.midi), when, when + Math.max(0.05, n.lengthBeats * beatSec), n.velocity, "audition", "bass", n.sound as BassSound),
+    onBeat,
+  );
 }
 
 export async function playNotes(midiNotes: number[], durationSec = 1.2): Promise<void> {
