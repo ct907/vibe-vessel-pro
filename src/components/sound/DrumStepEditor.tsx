@@ -10,11 +10,9 @@ import type { DrumSettings, LaneShape } from "@/store/sound";
 import { Minus, Play, RotateCcw, TrendingDown, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/** Tapping a step cycles: off → always → from 1/4 → from 1/8 → only at 1/16 → off. */
-const NEXT: Record<string, string> = { ".": "1", "1": "2", "2": "3", "3": "4", "4": "." };
-const LEVEL_NAME = ["", "always", "from 1/4", "from 1/8", "only at 1/16"];
-const LEVEL_MIX = [0, 100, 70, 45, 25];
-const levelFill = (level: number) => ({ backgroundColor: `color-mix(in oklch, var(--primary) ${LEVEL_MIX[level]}%, transparent)` });
+const LEVEL_VEL = [0, 9, 7, 6, 4];
+const NEW_VELOCITY = 7;
+const velFill = (vel: number) => ({ backgroundColor: `color-mix(in oklch, var(--primary) ${Math.round(20 + 80 * vel / 9)}%, transparent)` });
 
 const SHAPES: { value: LaneShape; label: string; Icon: typeof Minus }[] = [
   { value: "flat", label: "Steady", Icon: Minus },
@@ -34,6 +32,7 @@ export function DrumStepEditor({ drums, onChange, open, onOpenChange }: {
   const beatUnit = useSongStore((s) => s.meta.beatUnit);
   const [openLane, setOpenLane] = useState<DrumLane | null>(null);
   const [bar, setBar] = useState(0);
+  const [sel, setSel] = useState<{ lane: DrumLane; i: number } | null>(null);
   const perBar = stepsPerBar(beatsPerBar, beatUnit);
   const perBeat = 16 / beatUnit;
   const lanes: LanePattern = drums.custom ?? grooveLanes(drums.genre, beatsPerBar, beatUnit).lanes;
@@ -45,16 +44,39 @@ export function DrumStepEditor({ drums, onChange, open, onOpenChange }: {
     const p = lanes[lane] ?? "";
     return Array.from({ length: bars * perBar }, (_, i) => (p.length ? p[i % p.length] : "."));
   };
-  const toggle = (lane: DrumLane, i: number) => {
+  const velsOf = (lane: DrumLane) => {
+    const v = drums.stepVelocity?.[lane] ?? "";
+    return Array.from({ length: bars * perBar }, (_, i) => (v.length ? v[i % v.length] : "."));
+  };
+  const velAt = (lane: DrumLane, i: number) => {
+    const level = Number(stepsOf(lane)[i]) || 0;
+    return level ? Number(velsOf(lane)[i]) || LEVEL_VEL[level] : 0;
+  };
+  const write = (lane: DrumLane, i: number, level: string, vel: number) => {
     const steps = stepsOf(lane);
-    steps[i] = NEXT[steps[i]] ?? ".";
+    const vels = velsOf(lane);
+    steps[i] = level;
+    vels[i] = level === "." ? "." : String(vel);
     const next: LanePattern = {};
+    const nextVel: LanePattern = {};
     for (const l of DRUM_LANES) {
       const s = l === lane ? steps.join("") : lanes[l];
       if (s && /[1-4]/.test(s)) next[l] = s;
+      const v = l === lane ? vels.join("") : drums.stepVelocity?.[l];
+      if (v && /[1-9]/.test(v)) nextVel[l] = v;
     }
-    onChange({ custom: next });
+    onChange({ custom: next, stepVelocity: nextVel });
   };
+  const toggle = (lane: DrumLane, i: number) => {
+    if (velAt(lane, i)) {
+      write(lane, i, ".", 0);
+      setSel(null);
+    } else {
+      write(lane, i, "1", NEW_VELOCITY);
+      setSel({ lane, i });
+    }
+  };
+  const selVel = sel ? velAt(sel.lane, sel.i) : 0;
   const laneEnergy = (lane: DrumLane) => drums.lanes?.[lane] ?? { offset: 0, shape: "flat" as LaneShape };
   const setLaneEnergy = (lane: DrumLane, patch: Partial<{ offset: number; shape: LaneShape }>) =>
     onChange({ lanes: { ...drums.lanes, [lane]: { ...laneEnergy(lane), ...patch } } });
@@ -73,8 +95,8 @@ export function DrumStepEditor({ drums, onChange, open, onOpenChange }: {
             </Button>
           </SheetTitle>
           <SheetDescription>
-            {drums.custom ? "Your groove" : `${GROOVE_BY_ID[drums.genre]?.label ?? "Basic"}`} · tap a step to set when it plays.
-            Faded steps are left out at this Energy. Tap a drum's name to make it busier or calmer, or build it up across the section.
+            {drums.custom ? "Your groove" : `${GROOVE_BY_ID[drums.genre]?.label ?? "Basic"}`} · tap a step to add a hit, tap it again to remove it.
+            Slide below the grid to set how hard the latest hit lands. Faded steps are left out at this Energy. Tap a drum's name to make it busier or calmer, or build it up across the section.
           </SheetDescription>
         </SheetHeader>
 
@@ -119,18 +141,22 @@ export function DrumStepEditor({ drums, onChange, open, onOpenChange }: {
                     </button>
                     {steps.map((ch, i) => {
                       const level = Number(ch) || 0;
+                      const vel = velAt(lane, shownBar * perBar + i);
+                      const selected = sel?.lane === lane && sel.i === shownBar * perBar + i;
                       return (
                         <button
                           key={i}
                           type="button"
                           onClick={() => toggle(lane, shownBar * perBar + i)}
-                          aria-label={`${LANE_LABELS[lane]} step ${i + 1}: ${level ? LEVEL_NAME[level] : "off"}`}
-                          style={level ? levelFill(level) : undefined}
+                          aria-label={`${LANE_LABELS[lane]} step ${i + 1}: ${level ? `hit, velocity ${vel}` : "off"}`}
+                          aria-pressed={!!level}
+                          style={level ? velFill(vel) : undefined}
                           className={cn(
                             "h-8 w-7 shrink-0 rounded-[5px] border transition-colors",
                             i % perBeat === 0 && i > 0 && "ml-1",
                             level ? "border-primary" : "border-border bg-paper-shade/50 hover:bg-accent",
                             level > playsUpTo && "opacity-35",
+                            selected && "ring-2 ring-primary ring-offset-1",
                           )}
                         />
                       );
@@ -175,18 +201,29 @@ export function DrumStepEditor({ drums, onChange, open, onOpenChange }: {
           </div>
         </div>
 
-        <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-          {[1, 2, 3, 4].map((l) => (
-            <span key={l} className="inline-flex items-center gap-1">
-              <span className="inline-block h-3 w-3 rounded-[3px] border border-primary" style={levelFill(l)} />{LEVEL_NAME[l]}
+        <div className="mt-3 rounded-lg border border-border p-2.5">
+          <div className="flex items-center justify-between text-xs">
+            <span className="uppercase tracking-wide text-muted-foreground">
+              {sel && selVel ? `${LANE_LABELS[sel.lane]} · step ${(sel.i % perBar) + 1} velocity` : "Velocity"}
             </span>
-          ))}
+            <span className="font-mono-chord tabular-nums">{sel && selVel ? `${Math.round((selVel / 9) * 100)}%` : "tap a step"}</span>
+          </div>
+          <Slider
+            className="mt-2"
+            min={1}
+            max={9}
+            step={1}
+            value={[selVel || NEW_VELOCITY]}
+            disabled={!sel || !selVel}
+            onValueChange={([v]) => sel && write(sel.lane, sel.i, "1", v)}
+            aria-label="Step velocity"
+          />
         </div>
 
         {(drums.custom || drums.lanes) && (
           <div className="mt-4 flex flex-wrap gap-2">
             {drums.custom && (
-              <Button variant="outline" size="sm" onClick={() => onChange({ custom: undefined })}>
+              <Button variant="outline" size="sm" onClick={() => onChange({ custom: undefined, stepVelocity: undefined })}>
                 <RotateCcw className="h-3.5 w-3.5" /> Back to {GROOVE_BY_ID[drums.genre]?.label ?? "the genre"}
               </Button>
             )}

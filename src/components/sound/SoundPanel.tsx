@@ -18,6 +18,7 @@ import { drumDensity, drumVelocity } from "@/lib/music/arrangement";
 import { GROOVES, grooveFits, type DrumGenre } from "@/lib/music/grooves";
 import { DRUM_KITS, type DrumKit } from "@/lib/audio/drums";
 import { DrumStepEditor } from "./DrumStepEditor";
+import { BassStepEditor } from "./BassStepEditor";
 import { usePlaybackStore } from "@/store/playback";
 import { useSongStore } from "@/store/song";
 import {
@@ -473,7 +474,7 @@ export function DrumControls({ drums, onChange: setDrums }: { drums: DrumSetting
     <div className="space-y-3">
       <Row label="Groove" value={drums.custom ? "edited" : undefined}>
         <div className="flex items-center gap-2">
-          <Select value={genre} onValueChange={(v) => setDrums({ genre: v as DrumGenre, custom: undefined })}>
+          <Select value={genre} onValueChange={(v) => setDrums({ genre: v as DrumGenre, custom: undefined, stepVelocity: undefined })}>
             <SelectTrigger className="h-9 flex-1"><SelectValue /></SelectTrigger>
             <SelectContent>
               {genres.map((g) => <SelectItem key={g.id} value={g.id}>{g.label}</SelectItem>)}
@@ -538,6 +539,7 @@ export function DrumControls({ drums, onChange: setDrums }: { drums: DrumSetting
 
 export function BassControls({ bass, onChange: setBass }: { bass: BassSettings; onChange: (patch: Partial<BassSettings>) => void }) {
   const def = BASS_SOUNDS.find((b) => b.value === bass.sound) ?? BASS_SOUNDS[0];
+  const [editorOpen, setEditorOpen] = useState(false);
   return (
     <div className="space-y-3">
       <Row label="Sound">
@@ -556,10 +558,14 @@ export function BassControls({ bass, onChange: setBass }: { bass: BassSettings; 
       <Row label={def.toneLabel} value={fmtPct(bass.tone)}>
         <Slider min={0} max={1} step={0.01} value={[bass.tone]} onValueChange={([v]) => setBass({ tone: v })} />
       </Row>
-      <Row label="Pattern" value={BASS_PATTERN_OPTIONS.find((o) => o.value === bass.pattern)?.label}>
-        <IconRow options={BASS_PATTERN_OPTIONS} value={bass.pattern} onChange={(v) => setBass({ pattern: v })} />
+      <Row label="Pattern" value={bass.custom ? "edited" : BASS_PATTERN_OPTIONS.find((o) => o.value === bass.pattern)?.label}>
+        <IconRow options={BASS_PATTERN_OPTIONS} value={bass.custom ? undefined : bass.pattern} onChange={(v) => setBass({ pattern: v, custom: undefined })} />
       </Row>
-      {bass.pattern !== "hold" && bass.pattern !== "followKick" && (
+      <Button variant="outline" size="sm" className="w-full justify-center" onClick={() => setEditorOpen(true)}>
+        <Grid3x3 className="h-4 w-4" /> {bass.custom ? "Edit your bass line" : "Edit bass line"}
+      </Button>
+      <BassStepEditor bass={bass} onChange={setBass} open={editorOpen} onOpenChange={setEditorOpen} />
+      {!bass.custom && bass.pattern !== "hold" && bass.pattern !== "followKick" && (
         <Row label="Rate">
           <TextRow options={BASS_RATE_OPTIONS} value={bass.rate} onChange={(v) => setBass({ rate: v })} />
         </Row>

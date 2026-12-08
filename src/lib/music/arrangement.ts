@@ -134,7 +134,7 @@ export function buildArrangement(sections: Section[], progression: PatternBlock[
 const ARP_STEP_BEATS: Record<ArpRepeat, number> = {
   "1": 4, "1/2": 2, "1/4": 1, "1/8": 0.5, "1/16": 0.25, "1/32": 0.125,
 };
-const BASS_STEP_BEATS: Record<BassRepeat, number> = {
+export const BASS_STEP_BEATS: Record<BassRepeat, number> = {
   "1": 4, "1/2": 2, "1/4": 1, "1/8": 0.5, "1/16": 0.25,
 };
 const TRIPLET_SUBDIVS = new Set<ArpRepeat>(["1/8", "1/16", "1/32"]);
@@ -255,10 +255,23 @@ export function bassMidi(name: string): number {
  * One chord's bass line. `next` is the chord after it, for the walk-in;
  * `kicks` are the drum groove's kick beats, for Follow the kick.
  */
-export function bassNotes(ev: ChordEvent, next: ChordEvent | undefined, bass: BassSettings, kicks: number[] = []): PlayNote[] {
+export function bassNotes(ev: ChordEvent, next: ChordEvent | undefined, bass: BassSettings, kicks: number[] = [], stepBeats = 0.25): PlayNote[] {
   const root = bassMidi(ev.chord.bass ?? ev.chord.root);
   const { startBeat: start, lengthBeats: len } = ev;
   const sound = bass.sound;
+  if (bass.custom?.length) {
+    const end = start + len;
+    const out: PlayNote[] = [];
+    const bar = bass.custom.length * stepBeats;
+    for (let base = start; base < end - 1e-6; base += bar) {
+      bass.custom.forEach((st, i) => {
+        const at = base + i * stepBeats;
+        if (st.n == null || at >= end - 1e-6) return;
+        out.push({ part: "bass", midi: root + st.n, startBeat: at, lengthBeats: Math.min(st.len * stepBeats, end - at), velocity: st.vel / 9, sound });
+      });
+    }
+    return out;
+  }
   if (bass.pattern === "hold") return [{ part: "bass", midi: root, startBeat: start, lengthBeats: len, velocity: 0.95, sound }];
   if (bass.pattern === "followKick") {
     const end = start + len;
@@ -324,6 +337,7 @@ export function drumHits(span: SectionSpan, d: DrumSettings, meter: Meter): Play
       if (!pattern) continue;
       const laneIdx = DRUM_LANES.indexOf(lane);
       const energy = d.lanes?.[lane];
+      const stepVel = d.custom ? d.stepVelocity?.[lane] : undefined;
       for (let step = 0; ; step++) {
         const beat = block.startBeat + step * stepBeats;
         if (beat >= blockEnd - 1e-6) break;
@@ -335,6 +349,8 @@ export function drumHits(span: SectionSpan, d: DrumSettings, meter: Meter): Play
         if (level > laneDensity) continue;
         const laneVelocity = Math.max(0, Math.min(1, velocity + shift * 0.4));
         const inBar = step % perBar;
+        const set = Number(stepVel?.[step % pattern.length]) || 0;
+        const base = set ? set / 9 : LEVEL_VELOCITY[level];
         let at = beat;
         if (swing?.unit === 16 && inBar % 2 === 1) at += swing.amount * stepBeats;
         if (swing?.unit === 8 && inBar % 4 === 2) at += swing.amount * 2 * stepBeats;
@@ -344,7 +360,7 @@ export function drumHits(span: SectionSpan, d: DrumSettings, meter: Meter): Play
           midi: laneIdx,
           startBeat: at,
           lengthBeats: 0,
-          velocity: Math.min(1, LEVEL_VELOCITY[level] * (0.45 + 0.55 * laneVelocity) * (inBar === 0 ? 1 : 0.92) * human),
+          velocity: Math.min(1, base * (0.45 + 0.55 * laneVelocity) * (inBar === 0 ? 1 : 0.92) * human),
           sound: d.kit,
         });
       }
@@ -404,7 +420,7 @@ export function renderTrack(arr: Arrangement | null, loopBeats: number, s: Rende
     const pad = s.pad(ev.sectionId);
     if (pad) notes.push(...padNotes(ev, pad, s.meter));
     const bass = s.bass(ev.sectionId);
-    if (bass) notes.push(...bassNotes(ev, chords[i + 1] ?? chords[0], bass, kicks));
+    if (bass) notes.push(...bassNotes(ev, chords[i + 1] ?? chords[0], bass, kicks, s.meter.beatUnit / 16));
   });
   if (s.click) notes.push(...clickNotes(arr, loopBeats, s.meter));
   notes.sort((a, b) => a.startBeat - b.startBeat);

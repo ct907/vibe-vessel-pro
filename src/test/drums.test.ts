@@ -135,3 +135,25 @@ describe("drum kits", () => {
     expect(renderLane("808", "snare", 22050)).toEqual(renderLane("808", "snare", 22050));
   });
 });
+
+describe("step velocity", () => {
+  it("an edited groove plays each step at its own velocity", () => {
+    const custom = { kick: "1.1....." + ".".repeat(8) };
+    const stepVelocity = { kick: "9.2....." + ".".repeat(8) };
+    const hits = lane(drumHits(span(4), drums({ custom, stepVelocity, energy: 1 }), fourFour), "kick");
+    expect(hits).toHaveLength(2);
+    expect(hits[0].velocity).toBeGreaterThan(hits[1].velocity * 2);
+  });
+});
+
+describe("bass sheet", () => {
+  it("repeats the edited bar from the chord change with each step's note, length and velocity", () => {
+    const ev = { chord: parseChord("C")!, startBeat: 0, lengthBeats: 4 };
+    const custom = [{ n: 0, len: 2, vel: 9 }, { n: null, len: 1, vel: 7 }, { n: 7, len: 1, vel: 3 }, { n: null, len: 1, vel: 7 }];
+    const notes = bassNotes(ev, undefined, { ...DEFAULT_BASS, custom }, [], 0.5);
+    expect(notes.map((n) => n.startBeat)).toEqual([0, 1, 2, 3]);
+    expect(notes[1].midi - notes[0].midi).toBe(7);
+    expect(notes[0].lengthBeats).toBe(1);
+    expect(notes[0].velocity).toBeGreaterThan(notes[1].velocity);
+  });
+});

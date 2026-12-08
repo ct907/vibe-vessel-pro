@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDndStore } from "@/store/dnd";
 import { useDefaultsStore } from "@/store/defaults";
 import { useSongStore, getSectionDisplayName, getPatternChordsViaSSOT, withHistoryGroup, minLockBeats as minLockBeatsForPattern, type PatternBlock as PatternBlockType, type SectionType } from "@/store/song";
@@ -184,9 +184,10 @@ interface PatternProps {
   focused: boolean;
   onFocusBlock: (patternId: string) => void;
   spiceButtonRef?: React.RefObject<HTMLButtonElement | null>;
-  spiceHeaderRef?: React.RefObject<HTMLDivElement | null>;
-  onVariationApplied?: () => void;
-  onSpiceOpenChange?: (open: boolean) => void;
+  /** In a card shared with the lines around it: no card of its own. */
+  grouped?: boolean;
+  spiceOpen: boolean;
+  onToggleSpice: () => void;
 }
 
 function formatBeats(n: number) {
@@ -228,9 +229,9 @@ function PatternBlock({
   focused,
   onFocusBlock,
   spiceButtonRef,
-  spiceHeaderRef,
-  onVariationApplied,
-  onSpiceOpenChange,
+  grouped = false,
+  spiceOpen,
+  onToggleSpice,
 }: PatternProps) {
   const {
     setPatternLock,
@@ -243,8 +244,6 @@ function PatternBlock({
     bulkSetChordOctave,
   } = useSongStore();
   
-  const [spiceOpen, setSpiceOpen] = useState(false);
-  useEffect(() => { onSpiceOpenChange?.(spiceOpen); }, [spiceOpen, onSpiceOpenChange]);
   const setFocusedPattern = usePlaybackStore((s) => s.setFocusedPattern);
   const playbackCurrent = usePlaybackStore((s) => s.current);
   const isPlaying = usePlaybackStore((s) => s.isPlaying);
@@ -383,8 +382,8 @@ function PatternBlock({
       ref={(el) => { (blockRef as React.MutableRefObject<HTMLDivElement | null>).current = el; if (blockRefProp) (blockRefProp as React.MutableRefObject<HTMLDivElement | null>).current = el; }}
       data-pattern-block={pattern.id}
       onClick={() => onFocusBlock(pattern.id)}
-      className={cn("rounded-lg p-3 transition-shadow", (targeted || focused || !!activeChordInThisBlock) && "ring-2 ring-primary/60")}
-      style={{
+      className={cn("p-3 transition-shadow", grouped ? "border-t border-border/40 first:border-t-0" : "rounded-lg", (targeted || focused || !!activeChordInThisBlock) && "ring-2 ring-inset ring-primary/60")}
+      style={grouped ? undefined : {
         background: "var(--paper-card)",
         boxShadow:
           "0 3px 7px -8px color-mix(in oklch, var(--paper-shade) 80%, transparent), 0 1px 2px -2px color-mix(in oklch, var(--paper-shade) 65%, transparent)",
@@ -855,7 +854,7 @@ function PatternBlock({
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                setSpiceOpen((o) => !o);
+                onToggleSpice();
               }}
               aria-pressed={spiceOpen}
               className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md text-sm font-display font-semibold"
@@ -881,17 +880,6 @@ function PatternBlock({
           )}
         </div>
       )}
-
-      <SpiceDropdown
-        hideTrigger
-        open={spiceOpen && (focused || !!activeChordInThisBlock)}
-        onOpenChange={setSpiceOpen}
-        className="mt-2"
-        headerRef={spiceHeaderRef}
-        pattern={pattern}
-        activeChordId={activeChordId}
-        onVariationApplied={onVariationApplied}
-      />
 
     </div>
   );
@@ -983,6 +971,9 @@ function SectionGroup({
   const { theme } = useTheme();
   const [customRenameOpen, setCustomRenameOpen] = useState(false);
   const [soundOpen, setSoundOpen] = useState(false);
+  const [spiceBlockId, setSpiceBlockId] = useState<string | null>(null);
+  const firstBlockId = blocks[0]?.id;
+  useEffect(() => { onFirstSpiceOpenChange?.(spiceBlockId !== null && spiceBlockId === firstBlockId); }, [spiceBlockId, firstBlockId, onFirstSpiceOpenChange]);
   const sectionFocused = focusedSectionId === sectionId || blocks.some((b) => b.id === focusedBlockId) || !!(activeChordId && section?.chords.some((c) => c.id === activeChordId));
   const defaultBars = useDefaultsStore((d) => d.defaultPatternBars);
   const barsPerLine = section?.barsPerLine ?? defaultBars;
@@ -1260,7 +1251,7 @@ function SectionGroup({
 
 
         {(() => {
-          const renderBlock = (p: PatternBlockType, i: number) => {
+          const renderBlock = (p: PatternBlockType, i: number, grouped: boolean) => {
             const otherAll = allPatterns
               .filter((q) => q.id !== p.id)
               .map((q) => {
@@ -1275,11 +1266,12 @@ function SectionGroup({
                   label: `${sectionName}: Block ${blockNum}`,
                 };
               });
-            // Blocks size proportionally to their beats, plus room for the Add button.
-            const blockWidth = p.bars * p.beatsPerBar * PX_PER_BEAT + ADD_BUTTON_PX;
             return (
-              <div key={p.id} className="min-w-0 shrink-0 max-w-full" style={{ width: blockWidth }}>
                 <PatternBlock
+                    key={p.id}
+                    grouped={grouped}
+                    spiceOpen={spiceBlockId === p.id}
+                    onToggleSpice={() => setSpiceBlockId((id) => (id === p.id ? null : p.id))}
                     pattern={p}
                     blockIndex={i}
                     blocksInSection={blocks.length}
@@ -1303,17 +1295,56 @@ function SectionGroup({
                     focused={focusedBlockId === p.id}
                     onFocusBlock={onFocusBlock}
                     spiceButtonRef={i === 0 ? firstSpiceButtonRef : undefined}
-                    spiceHeaderRef={i === 0 ? firstSpiceHeaderRef : undefined}
-                    onVariationApplied={i === 0 ? onFirstBlockVariationApplied : undefined}
-                    onSpiceOpenChange={i === 0 ? onFirstSpiceOpenChange : undefined}
                   />
-              </div>
             );
           };
+          // Consecutive lines of the same length share one card, so they read as one block of music.
+          const runs: { blocks: { p: PatternBlockType; i: number }[]; cap: number }[] = [];
+          blocks.forEach((p, i) => {
+            const cap = p.bars * p.beatsPerBar;
+            const last = runs[runs.length - 1];
+            if (last && last.cap === cap) last.blocks.push({ p, i });
+            else runs.push({ blocks: [{ p, i }], cap });
+          });
           return (
             <div>
               <div className="flex flex-wrap items-start gap-3">
-                {blocks.map((p, i) => renderBlock(p, i))}
+                {runs.map((run) => {
+                  const grouped = run.blocks.length > 1;
+                  const spiceFor = run.blocks.find(({ p }) => p.id === spiceBlockId)?.p;
+                  const spiceShown = (p: PatternBlockType) =>
+                    p.id === spiceFor?.id &&
+                    (focusedBlockId === p.id || !!(activeChordId && section?.chords.some((c) => c.id === activeChordId && c.progressionPlacement?.patternId === p.id)));
+                  return (
+                    <div
+                      key={run.blocks[0].p.id}
+                      className={cn("min-w-0 shrink-0 max-w-full", grouped && "rounded-lg overflow-hidden")}
+                      style={{
+                        width: spiceFor ? "100%" : run.cap * PX_PER_BEAT + ADD_BUTTON_PX,
+                        ...(grouped ? { background: "var(--paper-card)", boxShadow: "0 3px 7px -8px color-mix(in oklch, var(--paper-shade) 80%, transparent)" } : {}),
+                      }}
+                    >
+                      {run.blocks.map(({ p, i }) => (
+                        <Fragment key={p.id}>
+                          {renderBlock(p, i, grouped)}
+                          {spiceShown(p) && (
+                            <div className={cn("px-3 pb-3", !grouped && "rounded-b-lg")} style={grouped ? undefined : { background: "var(--paper-card)" }}>
+                              <SpiceDropdown
+                                hideTrigger
+                                open
+                                onOpenChange={(o) => { if (!o) setSpiceBlockId(null); }}
+                                headerRef={i === 0 ? firstSpiceHeaderRef : undefined}
+                                pattern={p}
+                                activeChordId={activeChordId}
+                                onVariationApplied={i === 0 ? onFirstBlockVariationApplied : undefined}
+                              />
+                            </div>
+                          )}
+                        </Fragment>
+                      ))}
+                    </div>
+                  );
+                })}
               </div>
               <SectionSoundDropdowns
                 sectionId={sectionId}
