@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { Draggable, Droppable } from "@hello-pangea/dnd";
 import { sectionTimeline } from "@/lib/music/timeline";
 import { useSongStore } from "@/store/song";
+import { SectionLayerStripe } from "@/components/progressions/SoundLayers";
 import {
   useRecordingsStore,
   type RecTrack,
@@ -977,6 +978,7 @@ export function TrackTimeline() {
                     </span>
                   ))}
                 </div>
+                <SectionLayerStripe sectionId={sec.id} />
               </div>
             ))}
           </div>

@@ -1901,14 +1901,11 @@ export function ProgressionsTab({ onSwitchTab: _onSwitchTab, showOnboarding = tr
   const openChordEditor = (patternId: string, chordId: string) => {
     const pat = progression.find((p) => p.id === patternId);
     if (!pat) return;
-    if (!isMobile) {
-      setPicker(null);
-      setActiveChordId(chordId);
-      useUIStore.getState().setChordToolbarOpen(true);
-      return;
-    }
+    setPicker(null);
+    setChordEditor(null);
     setPatternAddSlot(null);
-    setChordEditor({ patternId, chordId, sectionId: pat.sectionId ?? pat.id });
+    setActiveChordId(chordId);
+    useUIStore.getState().setChordToolbarOpen(true);
   };
 
   const toolbarContext = useMemo(() => {
@@ -2033,7 +2030,7 @@ export function ProgressionsTab({ onSwitchTab: _onSwitchTab, showOnboarding = tr
     }));
 
   const openPicker = (patternId: string, atBeat: number, replaceChordId?: string) => {
-    if (replaceChordId && !isMobile) {
+    if (replaceChordId) {
       openChordEditor(patternId, replaceChordId);
       return;
     }

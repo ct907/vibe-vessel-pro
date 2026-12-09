@@ -81,7 +81,6 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ConfirmDeleteDialog } from "@/components/common/ConfirmDeleteDialog";
-import { LayerStripe } from "@/components/progressions/SoundLayers";
 import { SpiceSheet } from "@/components/progressions/SpiceSheet";
 import { SectionDragHandle } from "@/components/section/SectionDragHandle";
 import { SectionAudioStrip } from "@/components/section/SectionAudioStrip";
@@ -658,7 +657,6 @@ function LineRow({
 
       </div>
       )}
-      {lineBlock && <LayerStripe sectionId={sectionId} lineId={line.id} bars={Math.max(1, lineBlock.bars)} />}
 
       {/* LYRIC INPUT — hidden for instrumental sections (chord rows only). */}
       {section.type !== "instrumental" && (<>
@@ -2000,8 +1998,8 @@ export function LyricsTab({ onSwitchTab, showOnboarding = true }: LyricsTabProps
 
   const openPicker = (sectionId: string, lineId: string, slotIndex: number, anchorId?: string, textPos?: number) => {
     if (Date.now() - justDraggedAtRef.current < 350) return;
-    // Tablet and up edit an existing chord in the chord menu, not the picker.
-    if (!isMobile && anchorId) {
+    // Existing chords are always edited in the chord menu; the picker is only for adding.
+    if (anchorId) {
       setPicker(null);
       setActiveChordId(anchorId);
       useUIStore.getState().setActiveSectionId(sectionId);
