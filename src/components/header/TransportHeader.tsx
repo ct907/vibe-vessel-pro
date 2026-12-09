@@ -47,7 +47,12 @@ import {
   RotateCcw,
   Archive,
   History,
+  ChevronLeft,
+  ChevronRight,
+  Settings,
+  SlidersHorizontal,
 } from "lucide-react";
+import { SoundPanelBody } from "@/components/sound/SoundPanel";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -268,6 +273,15 @@ interface Props {
   onSelectMode: (m: AppMode) => void;
 }
 
+type MenuPage = "root" | "project" | "sound" | "app" | "appearance";
+
+const MENU_PAGES: { page: Exclude<MenuPage, "root">; label: string; hint: string; Icon: typeof Save }[] = [
+  { page: "project", label: "Project Settings", hint: "Save, load, export", Icon: Save },
+  { page: "sound", label: "Sound", hint: "Volume, instruments, effects", Icon: SlidersHorizontal },
+  { page: "app", label: "App Settings", hint: "Help, defaults, explore chords", Icon: Settings },
+  { page: "appearance", label: "Appearance", hint: "Dark mode, background, tint", Icon: Palette },
+];
+
 export function TransportHeader({ isPlaying, setIsPlaying, tab, setTab, onTabSelect, mode, onSelectMode }: Props) {
   const arrangeView = useUIStore((s) => s.arrangeView);
   const toolbarExpanded = useUIStore((s) => s.toolbarExpanded);
@@ -327,6 +341,8 @@ export function TransportHeader({ isPlaying, setIsPlaying, tab, setTab, onTabSel
   const menuBtnRef = useRef<HTMLButtonElement>(null);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
+  const [menuPage, setMenuPage] = useState<MenuPage>("root");
+  useEffect(() => { if (!navOpen) setMenuPage("root"); }, [navOpen]);
   const { theme, toggleTheme } = useTheme();
   const [exportOpen, setExportOpen] = useState(false);
   const [confirmNewSong, setConfirmNewSong] = useState(false);
@@ -863,14 +879,54 @@ export function TransportHeader({ isPlaying, setIsPlaying, tab, setTab, onTabSel
                 <Menu className="h-4 w-4" />
               </button>
             </SheetTrigger>
-            <SheetContent side="right" className="noise-texture-nav w-80 overflow-y-auto" style={{ background: theme === "dark" ? "color-mix(in oklch, var(--ink-soft) 60%, white 10%)" : "color-mix(in oklch, var(--ink-soft) 60%, transparent)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }}>
+            <SheetContent side="right" className="noise-texture-nav w-80 overflow-y-auto" style={{ width: menuPage === "sound" ? "min(100vw, 28rem)" : undefined, maxWidth: menuPage === "sound" ? "none" : undefined, background: theme === "dark" ? "color-mix(in oklch, var(--ink-soft) 60%, white 10%)" : "color-mix(in oklch, var(--ink-soft) 60%, transparent)", backdropFilter: "blur(8px)", WebkitBackdropFilter: "blur(8px)" }}>
               <SheetHeader>
-                <SheetTitle className="text-[var(--paper-card)]">Menu</SheetTitle>
+                <div className="flex items-center gap-2">
+                  {menuPage !== "root" && (
+                    <button
+                      type="button"
+                      onClick={() => setMenuPage("root")}
+                      aria-label="Back to menu"
+                      className="btn-sculpt-cream inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </button>
+                  )}
+                  <SheetTitle className="text-[var(--paper-card)]">
+                    {menuPage === "root" ? "Menu" : MENU_PAGES.find((m) => m.page === menuPage)?.label}
+                  </SheetTitle>
+                </div>
               </SheetHeader>
 
+              {menuPage === "root" && (
+                <div className="mt-6 flex flex-col gap-2">
+                  {MENU_PAGES.map(({ page, label, hint, Icon }) => (
+                    <button
+                      key={page}
+                      type="button"
+                      onClick={() => setMenuPage(page)}
+                      className="flex w-full items-center gap-3 rounded-xl border border-border bg-background px-3 py-3 text-left hover:bg-accent"
+                    >
+                      <Icon className="h-5 w-5 shrink-0" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-bold">{label}</span>
+                        <span className="block truncate text-xs text-muted-foreground">{hint}</span>
+                      </span>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {menuPage === "sound" && (
+                <div className="mt-5 rounded-xl p-3 text-foreground" style={{ background: "var(--paper-card)" }}>
+                  <SoundPanelBody embedded />
+                </div>
+              )}
+
               {/* Project Settings */}
+              {menuPage === "project" && (
               <div className="mt-6">
-                <h3 className="uppercase tracking-wide text-[var(--paper-card)] mb-2 font-light font-mono text-sm">Project Settings</h3>
                 <div className="rounded-md border border-border p-3 flex flex-col gap-3">
                   <div className="flex gap-2">
                     <Button
@@ -1012,9 +1068,11 @@ export function TransportHeader({ isPlaying, setIsPlaying, tab, setTab, onTabSel
                 </div>
               </div>
 
+              )}
+
               {/* App Settings */}
+              {menuPage === "app" && (
               <div className="mt-6">
-                <h3 className="uppercase tracking-wide text-[var(--paper-card)] mb-2 font-light font-mono text-sm">App Settings</h3>
                 <div className="rounded-md border border-border p-3 flex flex-col gap-3">
                   <Link
                     to="/help"
@@ -1022,6 +1080,7 @@ export function TransportHeader({ isPlaying, setIsPlaying, tab, setTab, onTabSel
                     className="inline-flex items-center gap-2 h-9 rounded-md border border-border bg-background px-3 text-sm font-medium hover:bg-accent"
                   >
                     <HelpCircle className="h-4 w-4" /> Help & User Manual
+                    <ChevronRight className="ml-auto h-4 w-4 text-muted-foreground" />
                   </Link>
                   <Link
                     to="/defaults"
@@ -1029,6 +1088,7 @@ export function TransportHeader({ isPlaying, setIsPlaying, tab, setTab, onTabSel
                     className="inline-flex items-center gap-2 h-9 rounded-md border border-border bg-background px-3 text-sm font-medium hover:bg-accent"
                   >
                     <RotateCcw className="h-4 w-4" /> Defaults
+                    <ChevronRight className="ml-auto h-4 w-4 text-muted-foreground" />
                   </Link>
                   <Button
                     variant="outline"
@@ -1036,6 +1096,7 @@ export function TransportHeader({ isPlaying, setIsPlaying, tab, setTab, onTabSel
                     onClick={() => { guardedSetTab("chords"); setNavOpen(false); }}
                   >
                     <Compass className="h-4 w-4" /> Explore Chords
+                    <ChevronRight className="ml-auto h-4 w-4 text-muted-foreground" />
                   </Button>
                   {suppressCrossTabDeleteWarning && (
                     <Button
@@ -1064,8 +1125,10 @@ export function TransportHeader({ isPlaying, setIsPlaying, tab, setTab, onTabSel
                 </div>
               </div>
 
+              )}
+
+              {menuPage === "appearance" && (
               <div className="mt-6">
-                <h3 className="uppercase tracking-wide text-[var(--paper-card)] mb-2 font-light font-mono text-sm">Appearance</h3>
                 <div className="rounded-md border border-border p-3 flex flex-col gap-3">
                   <div className="flex items-center justify-between rounded-md border border-border bg-background px-3 h-9">
                     <div className="flex items-center gap-2 text-sm font-medium">
@@ -1092,6 +1155,7 @@ export function TransportHeader({ isPlaying, setIsPlaying, tab, setTab, onTabSel
                   </div>
                 </div>
               </div>
+              )}
             </SheetContent>
           </Sheet>
               </div>

@@ -349,7 +349,8 @@ export interface SongState {
   removeLine: (sectionId: string, id: string) => void;
   setLineText: (sectionId: string, id: string, text: string) => void;
   /** Puts a lyric-row chord over a character position of its line and reorders the line's chords to match. */
-  setChordTextPos: (sectionId: string, lineId: string, chordId: string, pos: number) => void;
+  /** `side` is which side of chords already at `pos` the chord lands on (default: after). */
+  setChordTextPos: (sectionId: string, lineId: string, chordId: string, pos: number, side?: -1 | 1) => void;
   /** Split a lyric line at `caretIndex`: text before stays, text after (and its
    *  chords) moves to a new line inserted below. Returns the new line's id. */
   splitLine: (sectionId: string, id: string, caretIndex: number) => { newLineId: string } | null;
@@ -2837,7 +2838,7 @@ export const useSongStore = create<SongState>((rawSet, get) => {
     return result;
   },
 
-  setChordTextPos: (sectionId, lineId, chordId, pos) => {
+  setChordTextPos: (sectionId, lineId, chordId, pos, side = 1) => {
     pushHistory(get);
     set((s) => {
       const sec = s.sections.find((x) => x.id === sectionId);
@@ -2850,7 +2851,7 @@ export const useSongStore = create<SongState>((rawSet, get) => {
       const current = resolveTextPositions(line.text, onLine.map((c) => c.id), sec.chordTextPos);
       const posById = new Map(onLine.map((c, i) => [c.id, c.id === chordId ? Math.max(anchorStops(line.text).length ? LEAD_IN : 0, Math.min(line.text.length, pos)) : current[i]]));
       // Left to right by position; the moved chord goes after equals on the side it came from.
-      const order = [...onLine].sort((a, b) => posById.get(a.id)! - posById.get(b.id)! || (a.id === chordId ? 1 : b.id === chordId ? -1 : 0));
+      const order = [...onLine].sort((a, b) => posById.get(a.id)! - posById.get(b.id)! || (a.id === chordId ? side : b.id === chordId ? -side : 0));
       const slotOf = new Map(order.map((c, i) => [c.id, i * 2]));
       const chordTextPos = { ...(sec.chordTextPos ?? {}) };
       posById.forEach((v, id) => { chordTextPos[id] = v; });

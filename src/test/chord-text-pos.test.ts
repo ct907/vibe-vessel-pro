@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { useSongStore } from "@/store/song";
-import { LEAD_IN, anchorStops, resolveTextPositions, shiftTextPositions, stepStop } from "@/lib/lyric-anchor";
+import { LEAD_IN, anchorStops, planStep, resolveTextPositions, shiftTextPositions, stepStop } from "@/lib/lyric-anchor";
 
 describe("lyric anchors", () => {
   it("steps by word start, with a stop before the first word and after the last", () => {
@@ -48,6 +48,41 @@ describe("setChordTextPos", () => {
     expect(s2.chordTextPos).toMatchObject({ [a]: 8, [b]: 0 });
     const order = s2.chords.filter((c) => c.lyricsPlacement?.lineId === line.id).map((c) => c.id);
     expect(order).toEqual([b, a]);
+  });
+});
+
+describe("arrow steps", () => {
+  beforeEach(() => { localStorage.clear(); useSongStore.getState().resetSong(); });
+  const setup = () => {
+    const st = useSongStore.getState();
+    const sec = st.sections[0];
+    const line = sec.lines[0];
+    st.setLineText(sec.id, line.id, "This is great for us");
+    const ids = ["Dm", "G", "C", "Am"].map((c, i) =>
+      useSongStore.getState().placeChordInSlot(sec.id, line.id, i * 2, { root: c[0], quality: c.length > 1 ? "min" : "maj", display: c })!.id);
+    const step = (id: string, dir: -1 | 1) => {
+      const s = useSongStore.getState().sections[0];
+      const order = s.chords.filter((c) => c.lyricsPlacement?.lineId === line.id).sort((a, b) => a.lyricsPlacement!.slotIndex - b.lyricsPlacement!.slotIndex).map((c) => c.id);
+      const plan = planStep("This is great for us", order, s.chordTextPos, id, dir);
+      if (plan) useSongStore.getState().setChordTextPos(s.id, line.id, id, plan.pos, plan.side);
+      return useSongStore.getState().sections[0].chords.filter((c) => c.lyricsPlacement?.lineId === line.id).sort((a, b) => a.lyricsPlacement!.slotIndex - b.lyricsPlacement!.slotIndex).map((c) => c.id);
+    };
+    return { ids, step };
+  };
+
+  it("moving left swaps with each neighbour in turn, one place per press", () => {
+    const { ids: [dm, g, c, am], step } = setup();
+    expect(step(am, -1)).toEqual([dm, g, am, c]);
+    expect(step(am, -1)).toEqual([dm, am, g, c]);
+    expect(step(am, -1)).toEqual([am, dm, g, c]);
+  });
+
+  it("moving right with nothing in the way takes the next word on the first press", () => {
+    const { ids: [, , , am], step } = setup();
+    step(am, 1);
+    expect(useSongStore.getState().sections[0].chordTextPos?.[am]).toBe(18);
+    step(am, 1);
+    expect(useSongStore.getState().sections[0].chordTextPos?.[am]).toBe(20);
   });
 });
 

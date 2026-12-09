@@ -21,7 +21,7 @@ import {
   type PatternBlock,
 } from "@/store/song";
 import { usePlaybackStore } from "@/store/playback";
-import { LEAD_IN, anchorStops, resolveTextPositions, stepStop } from "@/lib/lyric-anchor";
+import { LEAD_IN, anchorStops, planStep, resolveTextPositions, stepStop } from "@/lib/lyric-anchor";
 import { ChordChip } from "@/components/chord/ChordChip";
 import { ChordPickerSheet } from "@/components/chord/ChordPickerSheet";
 import { editsInChordMenu } from "@/hooks/use-side-panel";
@@ -2926,12 +2926,11 @@ export function LyricsTab({ onSwitchTab, showOnboarding = true }: LyricsTabProps
           const line = sec?.lines.find((l) => l.id === t.lineId);
           if (!sec || !line || !anchorStops(line.text).length) return { words: false as const };
           const ids = getLineChordsViaSSOT(sec, line.id).map((a) => a.id);
-          const pos = resolveTextPositions(line.text, ids, sec.chordTextPos)[ids.indexOf(t.id)] ?? 0;
-          return { words: true as const, to: stepStop(line.text, pos, dir) };
+          return { words: true as const, plan: planStep(line.text, ids, sec.chordTextPos, t.id, dir) };
         };
         const canStep = (t: { id: string; sectionId: string; lineId: string }, dir: -1 | 1) => {
           const r = textStep(t, dir);
-          if (r.words) return r.to != null;
+          if (r.words) return r.plan != null;
           const slot = lookupAnchor(t.id)?.anchor.slotIndex ?? 0;
           return dir === -1 ? slot > 0 : slot < CHORD_ROW_SLOTS - 1;
         };
@@ -3038,8 +3037,8 @@ export function LyricsTab({ onSwitchTab, showOnboarding = true }: LyricsTabProps
                 if (!found) return;
                 const slot = found.anchor.slotIndex ?? 0;
                 const step = textStep(singleTarget, dir);
-                if (step.words && step.to != null) {
-                  useSongStore.getState().setChordTextPos(singleTarget.sectionId, singleTarget.lineId, singleTarget.id, step.to);
+                if (step.words && step.plan) {
+                  useSongStore.getState().setChordTextPos(singleTarget.sectionId, singleTarget.lineId, singleTarget.id, step.plan.pos, step.plan.side);
                   return;
                 }
                 const atEdge = step.words ? true : dir === -1 ? slot === 0 : slot === CHORD_ROW_SLOTS - 1;
@@ -3068,7 +3067,7 @@ export function LyricsTab({ onSwitchTab, showOnboarding = true }: LyricsTabProps
                   if (!found) continue;
                   const step = textStep(t, dir);
                   if (step.words) {
-                    if (step.to != null) useSongStore.getState().setChordTextPos(t.sectionId, t.lineId, t.id, step.to);
+                    if (step.plan) useSongStore.getState().setChordTextPos(t.sectionId, t.lineId, t.id, step.plan.pos, step.plan.side);
                     continue;
                   }
                   const slot = found.anchor.slotIndex ?? 0;
