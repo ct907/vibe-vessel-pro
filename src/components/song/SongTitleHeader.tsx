@@ -43,17 +43,19 @@ export function SongTitleHeader({ activeTab, metaSlot }: Props) {
           className="w-full min-w-0 resize-none overflow-hidden bg-transparent border-0 outline-none font-display type-title leading-tight text-foreground placeholder:text-muted-foreground/50 px-1 py-1 break-words text-left font-bold mt-1.5"
         />
       </div>
-      <textarea
-        ref={descRef}
-        value={meta.description ?? ""}
-        onChange={(e) => setDescription(e.target.value)}
-        placeholder="Add liner notes…"
-        rows={1}
-        className="w-full min-w-0 resize-none overflow-hidden bg-transparent border-0 outline-none type-label leading-snug text-ink-soft placeholder:text-muted-foreground/50 px-1 pb-1 break-words text-left"
-      />
-      <div className="mt-1 flex flex-wrap items-center justify-start gap-2">
-        <SongAttributesMenu activeTab={activeTab} />
-        {metaSlot}
+      <div className="grid grid-cols-2 items-start gap-2">
+        <textarea
+          ref={descRef}
+          value={meta.description ?? ""}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="Add liner notes…"
+          rows={1}
+          className="w-full min-w-0 resize-none overflow-hidden bg-transparent border-0 outline-none type-label leading-snug text-ink-soft placeholder:text-muted-foreground/50 px-1 py-0.5 break-words text-left"
+        />
+        <div className="flex min-w-0 flex-wrap items-center justify-start gap-2">
+          <SongAttributesMenu activeTab={activeTab} />
+          {metaSlot}
+        </div>
       </div>
     </div>
   );
