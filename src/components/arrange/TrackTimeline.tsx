@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { Draggable, Droppable } from "@hello-pangea/dnd";
 import { sectionTimeline } from "@/lib/music/timeline";
 import { useSongStore } from "@/store/song";
+import { SectionLayerStripe } from "@/components/progressions/SoundLayers";
 import {
   useRecordingsStore,
   type RecTrack,
@@ -839,20 +840,21 @@ export function TrackTimeline() {
       const handle = await startRecording({ onLevel: setRecLevel });
       recorderRef.current = handle;
       setRecording(true, tid);
-      // Jam along: with chords or other clips to hear, count in one bar and
+      // Count in one bar (when enabled); with chords or other clips to hear,
       // play everything from the playhead while the take records.
       const st = useRecordingsStore.getState();
       const hasBacking =
         useSongStore.getState().sections.some((sec) => sec.chords.some((c) => c.progressionPlacement)) ||
         st.tracks.some((t) => t.id !== tid && t.clips.length > 0);
-      if (hasBacking) {
+      const countIn = useMetronomeStore.getState().countIn;
+      if (hasBacking || countIn) {
         const recStartedAt = ac.currentTime;
-        const playAt = recStartedAt + 0.1 + (beatsPerBar * 60) / bpm;
+        const playAt = recStartedAt + 0.1 + (countIn ? (beatsPerBar * 60) / bpm : 0);
         const fromSec = st.playheadSec;
         overdubRef.current = { fromSec, recStartedAt, playAt };
-        window.dispatchEvent(new CustomEvent("lovable:request-stop"));
-        scheduleCountIn({ bpm, beatsPerBar, volume: Math.max(0.4, useMetronomeStore.getState().volume), endAt: playAt });
-        window.dispatchEvent(new CustomEvent("lovable:request-play-at", { detail: { startAtAcTime: playAt, fromSec } }));
+        if (hasBacking) window.dispatchEvent(new CustomEvent("lovable:request-stop"));
+        if (countIn) scheduleCountIn({ bpm, beatsPerBar, volume: Math.max(0.4, useMetronomeStore.getState().volume), endAt: playAt });
+        if (hasBacking) window.dispatchEvent(new CustomEvent("lovable:request-play-at", { detail: { startAtAcTime: playAt, fromSec } }));
       }
     } catch {
       setRecording(false, null);
@@ -977,6 +979,7 @@ export function TrackTimeline() {
                     </span>
                   ))}
                 </div>
+                <SectionLayerStripe sectionId={sec.id} />
               </div>
             ))}
           </div>

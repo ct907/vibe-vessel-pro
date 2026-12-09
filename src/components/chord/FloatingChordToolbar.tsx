@@ -251,6 +251,7 @@ export function FloatingChordToolbar({
         ? String(activeChord.octave ?? 3)
         : "3";
   const octaveDisabled = !hasContext;
+  const octaveNum = Number.isNaN(Number(octaveDisplay)) ? 4 : Number(octaveDisplay);
   const selectAllDisabled = !activeChord && !hasSelection;
   const qualityDisabled = hasSelection || multiSelectMode || !activeChord;
 
@@ -411,20 +412,15 @@ export function FloatingChordToolbar({
               <Plus className="h-5 w-5" />
             </Button>
           </div>
-          <div className="flex items-center gap-2 px-3 py-2">
+          <div className="flex items-center gap-1 px-3 py-2">
             <span className={cn("mr-auto", label)}>Chord Octave</span>
-            <Select value={octaveDisplay === "*" ? undefined : octaveDisplay} disabled={octaveDisabled} onValueChange={(v) => onOctaveChange?.(Number(v))}>
-              <SelectTrigger className="h-8 w-16 rounded-lg border-0 bg-[var(--paper-shade)] text-sm font-mono-chord shadow-none focus:ring-0 focus:ring-offset-0 dark:text-[var(--ink)]">
-                <SelectValue>{octaveDisplay}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {[2, 3, 4, 5, 6].map((o) => (
-                  <SelectItem key={o} value={String(o)} className="text-sm font-mono-chord">
-                    {o}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Button size="icon" variant="ghost" className="h-8 w-8" disabled={octaveDisabled || octaveNum <= 2} onClick={() => onOctaveChange?.(octaveNum - 1)} aria-label="Lower octave" title="Octave down">
+              <Minus className="h-5 w-5" />
+            </Button>
+            <span className="w-9 text-center text-sm font-mono-chord text-muted-foreground dark:text-[var(--cocoa-foreground)] select-none">{octaveDisplay}</span>
+            <Button size="icon" variant="ghost" className="h-8 w-8" disabled={octaveDisabled || octaveNum >= 6} onClick={() => onOctaveChange?.(octaveNum + 1)} aria-label="Raise octave" title="Octave up">
+              <Plus className="h-5 w-5" />
+            </Button>
           </div>
         </div>
 

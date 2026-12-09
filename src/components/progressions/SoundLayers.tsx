@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useSongStore, type LayerClip, type LayerPart } from "@/store/song";
+import { patternPlayBeats, useSongStore, type LayerClip, type LayerPart } from "@/store/song";
 import { resolveBass, resolveDrums, resolvePad, useSoundStore } from "@/store/sound";
 import { Drum, Guitar, Piano, Play, Plus, SlidersHorizontal, Trash2, Undo2 } from "lucide-react";
 import { PartDropdown } from "@/components/sound/SectionSoundSheet";
@@ -244,42 +244,51 @@ export function SoundLayers({ sectionId, lineId, patternId, bars, beatsPerBar }:
   );
 }
 
-/** Read-only 4px lanes (4px apart) mirroring a line's sound-layer clips, for the Lyrics and Record views. */
-export function LayerStripe({ sectionId, lineId, bars }: { sectionId: string; lineId: string; bars: number }) {
-  const own = useSongStore((s) => s.sections.find((x) => x.id === sectionId)?.layerClips?.[lineId]);
-  const sound = useSoundStore();
-  const on: Record<LayerPart, boolean> = {
-    pad: resolvePad(sound, sectionId).on,
-    bass: resolveBass(sound, sectionId).on,
-    drums: resolveDrums(sound, sectionId).on,
-  };
-  const lanes = PARTS.map(({ part, color }) => ({
-    part,
-    color,
-    follows: !own?.[part],
-    clips: own?.[part] ?? (on[part] ? [{ start: 0, len: bars }] : []),
-  }));
-  if (!lanes.some((l) => l.clips.length)) return null;
+type StripeSeg = { start: number; len: number; color: string; follows: boolean };
+
+function Stripe({ lanes, total }: { lanes: StripeSeg[][]; total: number }) {
+  if (!lanes.some((l) => l.length)) return null;
   return (
     <div aria-hidden className="mt-1 flex flex-col gap-1">
-      {lanes.map(({ part, color, follows, clips }) => (
-        <div key={part} className="relative h-1">
-          {clips.map((c, i) => (
+      {lanes.map((segs, i) => (
+        <div key={i} className="relative h-1">
+          {segs.map((c, k) => (
             <span
-              key={i}
+              key={k}
               className="absolute inset-y-0 rounded-full"
-              style={{
-                left: `${(c.start / bars) * 100}%`,
-                width: `${(c.len / bars) * 100}%`,
-                background: color,
-                opacity: follows ? 0.55 : 1,
-              }}
+              style={{ left: `${(c.start / total) * 100}%`, width: `${(c.len / total) * 100}%`, background: c.color, opacity: c.follows ? 0.55 : 1 }}
             />
           ))}
         </div>
       ))}
     </div>
   );
+}
+
+/** Read-only 4px lanes (4px apart) mirroring every line's sound-layer clips across a section, for the Record view. */
+export function SectionLayerStripe({ sectionId }: { sectionId: string }) {
+  const section = useSongStore((s) => s.sections.find((x) => x.id === sectionId));
+  const progression = useSongStore((s) => s.progression);
+  const meta = useSongStore((s) => s.meta);
+  const sound = useSoundStore();
+  const on: Record<LayerPart, boolean> = {
+    pad: resolvePad(sound, sectionId).on,
+    bass: resolveBass(sound, sectionId).on,
+    drums: resolveDrums(sound, sectionId).on,
+  };
+  const blocks = progression.filter((p) => (p.sectionId ?? p.id) === sectionId);
+  let offset = 0;
+  const lanes: StripeSeg[][] = PARTS.map(() => []);
+  for (const p of blocks) {
+    const bars = patternPlayBeats(p) / meta.beatsPerBar;
+    const own = p.lineId ? section?.layerClips?.[p.lineId] : undefined;
+    PARTS.forEach(({ part, color }, i) => {
+      const clips = own?.[part] ?? (on[part] ? [{ start: 0, len: bars }] : []);
+      for (const c of clips) lanes[i].push({ start: offset + c.start, len: c.len, color, follows: !own?.[part] });
+    });
+    offset += bars;
+  }
+  return offset > 0 ? <Stripe lanes={lanes} total={offset} /> : null;
 }
 
 /** Pad, Bass or Drums on every line of a section (or of the song, with no section id), off on every line, or back to following each section. */

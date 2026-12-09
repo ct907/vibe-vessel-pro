@@ -111,7 +111,7 @@ function Wheel({ label, items, value, onChange, disabled, wrap, grow = 1 }: {
             const st = drag.current;
             if (!st) return;
             const dy = e.clientY - st.y;
-            if (Math.abs(dy) >= ROW * 0.75) {
+            if (Math.abs(dy) >= ROW * 1.125) {
               step(dy < 0 ? 1 : -1);
               st.y = e.clientY;
             }
