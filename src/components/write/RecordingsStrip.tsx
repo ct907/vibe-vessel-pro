@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { nanoid } from "nanoid";
 import { toast } from "sonner";
 import { Draggable, Droppable, type DraggableProvided } from "@hello-pangea/dnd";
-import { Play, Pause, Star, Trash2, Save, Sparkles, MoreVertical, Pencil, RefreshCw, ListMusic, Upload, X, Mic, ChevronDown, Repeat, Plus } from "lucide-react";
+import { Play, Pause, Star, Trash2, Save, Sparkles, MoreVertical, Pencil, RefreshCw, ListMusic, Upload, X, Mic, ChevronDown, Repeat, Plus, GripVertical } from "lucide-react";
 import { useTakesStore, MAX_BEST_TAKES, type Take } from "@/store/takes";
 import { useTranscriptionStore, type TranscribedChord } from "@/store/transcription";
 import { useSongStore, withHistoryGroup, getSectionDisplayName, CHORD_ROW_SLOTS } from "@/store/song";
@@ -331,34 +331,70 @@ export function RecordingsStrip() {
       )}
 
       {takes.length > 0 ? (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2 px-4 pb-2">
-          {takes.map((take) => {
-            const st = status[take.id] ?? "idle";
-            const detected = chordsByTake[take.id] ?? [];
-            return (
-              <div key={take.id} className="flex flex-col gap-1.5">
-                <TakeCard
-                  take={take}
-                  playing={playingId === take.id}
-                  currentTime={playingId === take.id ? currentTime : 0}
-                  transcribing={st === "transcribing"}
-                  onPlay={() => handlePlay(take)}
-                  onSeek={(sec) => handleSeek(take, sec)}
-                  onStar={() => toggleBest(take.id)}
-                  onDelete={() => handleDelete(take)}
-                  onTranscribe={() => void handleTranscribe(take)}
-                  onRename={(name) => renameTake(take.id, name)}
-                  starDisabled={atMax && !take.best}
-                  looping={loopingIds.has(take.id)}
-                  onToggleLoop={() => toggleLoop(take)}
-                />
-                {st === "done" && detected.length > 0 && (
-                  <DetectedChordsStrip takeId={take.id} chords={detected} onAddToSong={() => addDetectedToSong(detected)} />
-                )}
-              </div>
+        <Droppable
+          droppableId="takes-strip"
+          type="take"
+          direction="horizontal"
+          isDropDisabled
+          renderClone={(provided, _snapshot, rubric) => {
+            const take = takes[rubric.source.index];
+            return createPortal(
+              <div
+                ref={provided.innerRef}
+                {...provided.draggableProps}
+                {...provided.dragHandleProps}
+                className="flex items-center gap-2 rounded-lg border border-border bg-card py-1.5 pl-2 pr-2.5"
+                style={{ boxShadow: "var(--shadow-sculpt-amber)", opacity: 0.9, ...provided.draggableProps.style }}
+              >
+                <GripVertical className="h-3.5 w-3.5 text-ink-soft" />
+                <span className="whitespace-nowrap text-xs font-bold text-ink">{take.name}</span>
+                <Waveform width={44} height={14} seed={take.seed} color="var(--primary)" />
+                <span className="font-mono-chord text-[9px] text-ink-soft">{take.duration}</span>
+              </div>,
+              document.body,
             );
-          })}
-        </div>
+          }}
+        >
+          {(dropProvided) => (
+            <div
+              ref={dropProvided.innerRef}
+              {...dropProvided.droppableProps}
+              className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2 px-4 pb-2"
+            >
+              {takes.map((take, i) => {
+                const st = status[take.id] ?? "idle";
+                const detected = chordsByTake[take.id] ?? [];
+                return (
+                  <Draggable key={take.id} draggableId={`take:${take.id}`} index={i}>
+                    {(dragProvided) => (
+                      <TakeCard
+                        take={take}
+                        dragProvided={dragProvided}
+                        playing={playingId === take.id}
+                        currentTime={playingId === take.id ? currentTime : 0}
+                        transcribing={st === "transcribing"}
+                        onPlay={() => handlePlay(take)}
+                        onSeek={(sec) => handleSeek(take, sec)}
+                        onStar={() => toggleBest(take.id)}
+                        onDelete={() => handleDelete(take)}
+                        onTranscribe={() => void handleTranscribe(take)}
+                        onRename={(name) => renameTake(take.id, name)}
+                        starDisabled={atMax && !take.best}
+                        looping={loopingIds.has(take.id)}
+                        onToggleLoop={() => toggleLoop(take)}
+                      >
+                        {st === "done" && detected.length > 0 && (
+                          <DetectedChordsStrip takeId={take.id} chords={detected} onAddToSong={() => addDetectedToSong(detected)} />
+                        )}
+                      </TakeCard>
+                    )}
+                  </Draggable>
+                );
+              })}
+              {dropProvided.placeholder}
+            </div>
+          )}
+        </Droppable>
       ) : (
         <div className="mx-4 mb-2 rounded-lg border border-dashed border-border/60 bg-[var(--paper-card)]/40 flex flex-col items-center justify-center gap-3 py-5 px-4 text-center">
           <p className="text-sm text-muted-foreground leading-relaxed">
@@ -382,6 +418,8 @@ export function RecordingsStrip() {
 
 function TakeCard({
   take,
+  dragProvided,
+  children,
   playing,
   currentTime,
   transcribing,
@@ -396,6 +434,8 @@ function TakeCard({
   onToggleLoop,
 }: {
   take: Take;
+  dragProvided: DraggableProvided;
+  children?: React.ReactNode;
   playing: boolean;
   currentTime: number;
   transcribing: boolean;
@@ -445,57 +485,57 @@ function TakeCard({
 
   return (
     <div
+      ref={dragProvided.innerRef}
+      {...dragProvided.draggableProps}
       className="flex w-full flex-col gap-2 rounded-xl border border-border bg-card p-2.5"
-      style={{ boxShadow: "var(--shadow-card)" }}
+      style={{ boxShadow: "var(--shadow-card)", ...dragProvided.draggableProps.style }}
     >
       <div className="flex items-start justify-between gap-1">
-        <div className="min-w-0 flex-1">
-          {editing ? (
-            <input
-              autoFocus
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onBlur={commit}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") commit();
-                if (e.key === "Escape") { setDraft(take.name); setEditing(false); }
-              }}
-              className="w-full rounded px-1 py-0.5 text-[13px] font-bold text-ink outline-none"
-              style={{ background: "var(--paper-shade)" }}
-              aria-label="Rename take"
-            />
-          ) : (
-            <div className="truncate text-[13px] font-bold text-ink">{take.name}</div>
-          )}
-          <div className="mt-0.5 font-mono-chord text-[9.5px] text-ink-soft">{take.date}</div>
+        <div className="flex min-w-0 flex-1 items-start gap-1">
+          <span
+            {...dragProvided.dragHandleProps}
+            aria-label="Drag into a track"
+            title="Drag into a track"
+            className="mt-0.5 shrink-0 cursor-grab touch-none text-ink-soft"
+          >
+            <GripVertical className="h-4 w-4" />
+          </span>
+          <div className="min-w-0 flex-1">
+            {editing ? (
+              <input
+                autoFocus
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onBlur={commit}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") commit();
+                  if (e.key === "Escape") { setDraft(take.name); setEditing(false); }
+                }}
+                className="w-full rounded px-1 py-0.5 text-[13px] font-bold text-ink outline-none"
+                style={{ background: "var(--paper-shade)" }}
+                aria-label="Rename take"
+              />
+            ) : (
+              <div className="flex items-center gap-1">
+                <span className="min-w-0 truncate text-[13px] font-bold text-ink">{take.name}</span>
+                <button
+                  type="button"
+                  onClick={onStar}
+                  disabled={starDisabled}
+                  aria-label={take.best ? "Unstar take" : "Mark as best take"}
+                  className="shrink-0 p-0.5 disabled:opacity-30"
+                >
+                  <Star
+                    className="h-[15px] w-[15px]"
+                    style={take.best ? { fill: "var(--star,#e8a838)", color: "var(--star,#e8a838)" } : { color: "var(--ink-soft)" }}
+                  />
+                </button>
+              </div>
+            )}
+            <div className="mt-0.5 font-mono-chord text-[9.5px] text-ink-soft">{take.date}</div>
+          </div>
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
-          <button
-            type="button"
-            onClick={onTranscribe}
-            disabled={transcribing || !take.blobId}
-            aria-label="Detect chords in this take"
-            title="Detect chords"
-            className="p-0.5 disabled:opacity-30"
-          >
-            <Sparkles className="h-[16px] w-[16px]" style={{ color: "var(--primary-strong)" }} />
-          </button>
-          <button
-            type="button"
-            onClick={onStar}
-            disabled={starDisabled}
-            aria-label={take.best ? "Unstar take" : "Mark as best take"}
-            className="p-0.5 disabled:opacity-30"
-          >
-            <Star
-              className="h-[17px] w-[17px]"
-              style={
-                take.best
-                  ? { fill: "var(--star,#e8a838)", color: "var(--star,#e8a838)" }
-                  : { color: "var(--ink-soft)" }
-              }
-            />
-          </button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button type="button" aria-label="Take options" className="p-0.5 text-ink-soft transition-colors hover:text-ink">
@@ -574,6 +614,8 @@ function TakeCard({
           </span>
         </div>
       )}
+
+      {children}
 
       <ConfirmDeleteDialog
         open={confirmDelete}

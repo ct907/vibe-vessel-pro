@@ -22,7 +22,7 @@ export const LANE_LABELS: Record<DrumLane, string> = {
 
 export type DrumGenre =
   | "popRock" | "fourFloor" | "halfTime" | "boomBap" | "shuffle" | "bossa"
-  | "waltz" | "ballad68" | "basic";
+  | "waltz" | "ballad68" | "vintageRnB" | "basic";
 
 export type LanePattern = Partial<Record<DrumLane, string>>;
 
@@ -105,6 +105,15 @@ export const GROOVES: Groove[] = [
       kick:      "1.......3...",
       snare:     "......1.....",
       hatClosed: "243434243434",
+    },
+  },
+  {
+    id: "vintageRnB", label: "Vintage R&B (snaps)", meters: ["4/4"], swing: { unit: 16, amount: 0.2 },
+    lanes: {
+      kick:      "1.....3...1.3...",
+      clap:      "....1.......1...",
+      rim:       "..........4...4.",
+      hatClosed: "2.3.2.3.2.3.2.3.",
     },
   },
   { id: "basic", label: "Basic", meters: [], lanes: {} },

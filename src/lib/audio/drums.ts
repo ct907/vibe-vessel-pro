@@ -5,13 +5,14 @@
 
 import type { DrumLane } from "@/lib/music/grooves";
 
-export type DrumKit = "acoustic" | "808" | "electronic" | "lofi";
+export type DrumKit = "acoustic" | "808" | "electronic" | "lofi" | "snap";
 
 export const DRUM_KITS: { value: DrumKit; label: string }[] = [
   { value: "acoustic", label: "Acoustic" },
   { value: "808", label: "808" },
   { value: "electronic", label: "Electronic" },
   { value: "lofi", label: "Lo-fi" },
+  { value: "snap", label: "Finger snap (vintage R&B)" },
 ];
 
 type Samples = Float32Array;
@@ -121,7 +122,31 @@ function lofi(d: Samples, sr: number): Samples {
 
 type Voice = (sr: number) => Samples;
 
+/** A finger snap: a bright pop, a small bounce a few ms later, and a short woody tail. */
+function snap(sr: number, seed: number, soft = 1): Samples {
+  const n = noise(seed);
+  const pop = biquad(render(sr, 0.25, (t) => n() * (Math.exp(-t / 0.011) + 0.55 * Math.exp(-Math.max(0, t - 0.007) / 0.014) * (t >= 0.007 ? 1 : 0))), sr, "bandpass", 2700, 1.4);
+  const body = scale(sweep(sr, 0.25, 1500, 950, 0.012, 0.022), () => 0.35, sr);
+  const tail = scale(biquad(noiseBurst(sr, 0.25, seed + 7, 0.05), sr, "bandpass", 1100, 1.1), () => 0.18, sr);
+  const out = mix(pop, body, tail);
+  biquad(out, sr, "lowpass", 7500, 0.7);
+  for (let i = 0; i < out.length; i++) out[i] *= soft;
+  return out;
+}
+
 const KITS: Record<Exclude<DrumKit, "lofi">, Record<DrumLane, Voice>> = {
+  snap: {
+    kick: (sr) => drive(sweep(sr, 0.7, 95, 52, 0.05, 0.3), 1.3),
+    snare: (sr) => snap(sr, 31),
+    clap: (sr) => snap(sr, 33),
+    rim: (sr) => snap(sr, 35, 0.6),
+    hatClosed: (sr) => biquad(noiseBurst(sr, 0.08, 36, 0.018), sr, "bandpass", 7500, 1.2),
+    hatOpen: (sr) => biquad(noiseBurst(sr, 0.4, 37, 0.12), sr, "bandpass", 7000, 1),
+    ride: (sr) => biquad(metal(sr, 1.0, 0.35, 1.6), sr, "bandpass", 7000, 1.2),
+    shaker: (sr) => scale(biquad(noiseBurst(sr, 0.12, 38, 0.04), sr, "bandpass", 6500, 1), (t) => Math.min(1, t / 0.01), sr),
+    perc: (sr) => sweep(sr, 0.4, 260, 200, 0.03, 0.12),
+    crash: (sr) => biquad(noiseBurst(sr, 1.6, 39, 0.5), sr, "highpass", 5000, 0.7),
+  },
   acoustic: {
     kick: (sr) => mix(sweep(sr, 0.6, 140, 50, 0.04, 0.22), scale(biquad(noiseBurst(sr, 0.02, 1, 0.003), sr, "highpass", 3000, 0.7), () => 0.5, sr)),
     snare: (sr) => mix(
