@@ -1277,7 +1277,7 @@ export function TransportHeader({ isPlaying, setIsPlaying, tab, setTab, onTabSel
                 const onChordsOverlay = tab === "chords" || tab === "voicekey";
                 const current = mode === "write" ? "lyrics" : arrangeView === "track" ? "record" : "chords";
                 const active = !isOnboardingPhase0 && !onChordsOverlay && current === m;
-                const LABEL = { lyrics: "Lyrics", chords: "Chords", record: "Record" };
+                const LABEL = { lyrics: "Lyrics", chords: "Sounds", record: "Record" };
                 return (
                   <button
                     key={m}
@@ -1353,7 +1353,7 @@ export function TransportHeader({ isPlaying, setIsPlaying, tab, setTab, onTabSel
             anchorRef={tabsBarRef}
             gap={12}
             step="10/13"
-            message="Shape your instrument with Sound, at the top of the Chords view."
+            message="Shape your instrument with Sound, at the top of the Sounds view."
             arrowSide="top"
             actionLabel="Next"
             onAction={() => onboarding.setFeatureStep(2)}

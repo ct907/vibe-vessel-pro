@@ -8,7 +8,7 @@ interface Props {
 
 const VIEW_META: Record<ArrangeView, { label: string; Icon: React.ElementType }> = {
   track: { label: "Track", Icon: LayoutList },
-  chords: { label: "Chords", Icon: Music },
+  chords: { label: "Sounds", Icon: Music },
 };
 
 /** Recessed Track/Chords sub-toggle, shown beside the Key·Time·BPM pill. */

@@ -153,66 +153,6 @@ function useSectionBars() {
   return { layout, totalBars: (spans.at(-1)?.startBeat ?? 0) / beatsPerBar + (spans.at(-1)?.lengthBeats ?? 0) / beatsPerBar, beatsPerBar };
 }
 
-/** Takes clipboard tray, pinned at the top of Track view. Shows every take
- *  (starred ones first) so any recording can be dragged in without a trip back
- *  to Write to star it. */
-function BestTakesTray() {
-  const takes = useTakesStore((s) => s.takes);
-  const ordered = [...takes].sort((a, b) => Number(!!b.best) - Number(!!a.best));
-  return (
-    <div className="px-4 pb-3">
-      <div className="rounded-xl border border-border p-2.5" style={{ background: "var(--paper-shade-soft)" }}>
-        <div className="mb-2 flex items-center gap-1.5">
-          <Copy className="h-3.5 w-3.5 text-ink-soft" />
-          <span className="font-mono-chord text-[10px] font-semibold uppercase tracking-[0.07em] text-ink-soft">
-            Takes — drag into a track
-          </span>
-        </div>
-        <Droppable droppableId="takes-tray" type="take" direction="horizontal" isDropDisabled={true}>
-          {(provided) => (
-            <div
-              ref={provided.innerRef}
-              {...provided.droppableProps}
-              className="hide-scroll flex gap-2 overflow-x-auto"
-            >
-              {ordered.length === 0 ? (
-                <span className="py-1.5 text-xs italic text-ink-soft">Takes you record appear here to drag into a track.</span>
-              ) : (
-                ordered.map((take, i) => (
-                  <Draggable key={take.id} draggableId={`take:${take.id}`} index={i}>
-                    {(dragProvided, snapshot) => (
-                      <div
-                        ref={dragProvided.innerRef}
-                        {...dragProvided.draggableProps}
-                        {...dragProvided.dragHandleProps}
-                        className="flex shrink-0 cursor-grab items-center gap-2 rounded-lg border border-border bg-card py-1.5 pl-2 pr-2.5"
-                        style={{
-                          boxShadow: snapshot.isDragging ? "var(--shadow-sculpt-amber)" : "var(--shadow-card)",
-                          opacity: snapshot.isDragging ? 0.85 : 1,
-                          ...dragProvided.draggableProps.style,
-                        }}
-                      >
-                        <GripVertical className="h-3.5 w-3.5 text-ink-soft" />
-                        {take.best && (
-                          <Star className="h-3 w-3" style={{ fill: "var(--star,#e8a838)", color: "var(--star,#e8a838)" }} />
-                        )}
-                        <span className="whitespace-nowrap text-xs font-bold text-ink">{take.name}</span>
-                        <Waveform width={44} height={14} seed={take.seed} color="var(--primary)" />
-                        <span className="font-mono-chord text-[9px] text-ink-soft">{take.duration}</span>
-                      </div>
-                    )}
-                  </Draggable>
-                ))
-              )}
-              {provided.placeholder}
-            </div>
-          )}
-        </Droppable>
-      </div>
-    </div>
-  );
-}
-
 /** Delay-compensation stepper panel (±1s / ±100ms / ±10ms). UI state only. */
 function DelayPanel({ offsetMs, onNudge }: { offsetMs: number; onNudge: (d: number) => void }) {
   const rows: Array<{ label: string; delta: number }> = [
@@ -906,7 +846,6 @@ export function TrackTimeline() {
         className="hidden"
         onChange={handleFilePicked}
       />
-      <BestTakesTray />
 
       <div className="flex items-center gap-2.5 px-4 pb-2.5">
         <span className="font-mono-chord text-[11px] text-ink-soft">
