@@ -699,7 +699,7 @@ function PatternBlock({
                                   touchAction: "pan-y",
                                 }}
                               >
-                                <span className="font-mono-chord font-semibold text-sm leading-tight truncate max-w-full">
+                                <span className="font-mono-chord font-semibold text-base leading-tight truncate max-w-full">
                                   {displayChord.display}
                                 </span>
                                 <span className="font-mono-chord text-[10px] opacity-70 leading-tight">
@@ -733,13 +733,16 @@ function PatternBlock({
                                   )}
                                 </span>
                               )}
-                              {isActive && (
+                              {(
                                 <div
                                   role="slider"
                                   aria-label="Drag to resize chord length"
                                   aria-valuenow={c.lengthBeats}
-                                  className="absolute inset-y-0 -right-1 z-20 w-3 cursor-ew-resize rounded-r-md"
-                                  style={{ touchAction: "none", background: "color-mix(in oklch, var(--primary) 55%, transparent)" }}
+                                  className={cn(
+                                    "absolute inset-y-0 right-0 z-20 flex w-3.5 cursor-ew-resize items-center justify-center gap-[2px] rounded-r-md",
+                                    isActive ? "bg-primary/70" : "bg-black/10 hover:bg-black/20",
+                                  )}
+                                  style={{ touchAction: "none" }}
                                   onClick={(e) => e.stopPropagation()}
                                   onPointerDown={(e) => {
                                     e.stopPropagation();
@@ -774,7 +777,10 @@ function PatternBlock({
                                     } catch { /* noop */ }
                                   }}
                                   onPointerCancel={() => { resizeDragRef.current = null; }}
-                                />
+                                >
+                                  <i className={cn("h-3.5 w-px rounded-full", isActive ? "bg-white" : "bg-black/45")} />
+                                  <i className={cn("h-3.5 w-px rounded-full", isActive ? "bg-white" : "bg-black/45")} />
+                                </div>
                               )}
                             </div>
                           );
@@ -1024,9 +1030,9 @@ function SectionGroup({
           style={{
             padding: "5px 12px",
             background: "transparent",
-            color: "inherit",
+            color: "var(--ink)",
             fontFamily: "'Nunito', system-ui, sans-serif",
-            fontWeight: 700,
+            fontWeight: 800,
             fontSize: "var(--type-label)",
             letterSpacing: "0.06em",
             textTransform: "uppercase",

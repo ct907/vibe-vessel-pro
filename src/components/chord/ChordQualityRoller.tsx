@@ -3,7 +3,7 @@ import { useSongStore } from "@/store/song";
 import { playChord } from "@/lib/music/audio";
 import { computeEffectiveOffsets } from "@/lib/music/keyChange";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
-import { QUALITY_PRETTY, pcToName, rootToPc, transposeChord, transposeKey, type ChordSymbol, type Quality } from "@/lib/music/chords";
+import { QUALITY_PRETTY, nashvilleLadder, pcToName, rootToPc, transposeChord, transposeKey, type ChordSymbol, type Mode, type Quality } from "@/lib/music/chords";
 import { cn } from "@/lib/utils";
 
 type ChordType = "maj" | "min" | "dim" | "aug" | "sus2" | "sus4" | "5";
@@ -41,20 +41,21 @@ function split(q: Quality): { type: ChordType; ext: string } {
 const DEGREE = ["1", "1.5", "2", "2.5", "3", "4", "4.5", "5", "5.5", "6", "6.5", "7"];
 const ROW = 28;
 
-interface Item { value: string; label: string; sub?: string }
+interface Item { value: string; label: string; sub?: string; tag?: string }
 
 /**
  * One rolodex column: the value with its neighbours above and below. Drag or
  * scroll it up and down, use the arrow keys, tap a neighbour, or pick from the
  * dropdown arrow.
  */
-function Wheel({ label, items, value, onChange, disabled, wrap }: {
+function Wheel({ label, items, value, onChange, disabled, wrap, grow = 1 }: {
   label: string;
   items: Item[];
   value: string;
   onChange: (v: string) => void;
   disabled?: boolean;
   wrap?: boolean;
+  grow?: number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const idx = Math.max(0, items.findIndex((i) => i.value === value));
@@ -85,7 +86,7 @@ function Wheel({ label, items, value, onChange, disabled, wrap }: {
 
   const rows = [-1, 0, 1].map((d) => ({ d, item: at(idx + d) }));
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+    <div className="flex min-w-0 flex-col gap-0.5" style={{ flex: `${grow} 1 0%` }}>
       <span className="px-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</span>
       <div className="relative">
         <div
@@ -137,6 +138,7 @@ function Wheel({ label, items, value, onChange, disabled, wrap }: {
                 <>
                   <span className="truncate">{item.label}</span>
                   {item.sub && <span className="text-[10px] font-normal text-muted-foreground">{item.sub}</span>}
+                  {item.tag && <span className="absolute right-6 text-[10px] font-normal text-muted-foreground">{item.tag}</span>}
                 </>
               ) : null}
             </div>
@@ -161,18 +163,21 @@ function Wheel({ label, items, value, onChange, disabled, wrap }: {
 }
 
 /** Root (name and Nashville number), Type and Ext of one chord, as three rolodex columns. */
-export function ChordQualityRoller({ chord, keyRoot, disabled, onChange, className }: {
+export function ChordQualityRoller({ chord, keyRoot, keyMode = "maj", disabled, onChange, className }: {
   chord: ChordSymbol | null;
   keyRoot: string;
+  keyMode?: Mode;
   disabled?: boolean;
   onChange: (c: ChordSymbol) => void;
   className?: string;
 }) {
   const flat = keyRoot.includes("b") || keyRoot === "F" || !!chord?.root.includes("b");
   const keyPc = rootToPc(keyRoot);
+  const diatonic = new Map(nashvilleLadder(keyRoot, keyMode).map((d) => [rootToPc(d.chord.root), d.chord.quality]));
   const roots: Item[] = Array.from({ length: 12 }, (_, i) => {
     const pc = (keyPc + i) % 12;
-    return { value: String(pc), label: pcToName(pc, flat), sub: DEGREE[i] };
+    const q = diatonic.get(pc);
+    return { value: String(pc), label: pcToName(pc, flat), sub: DEGREE[i], tag: q === "maj" ? "maj" : q === "min" ? "min" : q === "dim" ? "dim" : undefined };
   });
   const { type, ext } = split(chord?.quality ?? "maj");
   const rootPc = chord ? rootToPc(chord.root) : keyPc;
@@ -186,7 +191,7 @@ export function ChordQualityRoller({ chord, keyRoot, disabled, onChange, classNa
 
   return (
     <div className={cn("flex items-end gap-2", className)} role="group" aria-label="Chord quality">
-      <Wheel label="Root" items={roots} value={String(rootPc)} wrap disabled={off} onChange={(v) => emit(Number(v), chord!.quality)} />
+      <Wheel label="Root" grow={1.6} items={roots} value={String(rootPc)} wrap disabled={off} onChange={(v) => emit(Number(v), chord!.quality)} />
       <Wheel
         label="Type"
         items={TYPES}

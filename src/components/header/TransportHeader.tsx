@@ -702,6 +702,7 @@ export function TransportHeader({ isPlaying, setIsPlaying, tab, setTab, onTabSel
           transport card) retracts on scroll-down and returns on scroll-up to
           free up vertical space. Desktop keeps it always visible. */}
       <div
+        data-app-header
         className={cn(!isDesktop && "sticky top-0 z-40 transition-transform duration-200 ease-out")}
         style={
           !isDesktop

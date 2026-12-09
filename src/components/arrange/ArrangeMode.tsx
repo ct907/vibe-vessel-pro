@@ -81,7 +81,7 @@ export function ArrangeMode({ onSwitchTab, showOnboarding }: Props) {
         </div>
       )}
 
-      {view === "chords" && <div className="md:col-span-3 md:col-start-2 min-w-0">
+      {view === "chords" && <div className="md:col-span-3 md:col-start-1 min-w-0">
         {showChords ? (
           <ProgressionsTab onSwitchTab={onSwitchTab} showOnboarding={showOnboarding} />
         ) : (
