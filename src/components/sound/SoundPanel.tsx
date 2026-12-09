@@ -19,6 +19,7 @@ import { GROOVES, grooveFits, type DrumGenre } from "@/lib/music/grooves";
 import { DRUM_KITS, type DrumKit } from "@/lib/audio/drums";
 import { DrumStepEditor } from "./DrumStepEditor";
 import { BassStepEditor } from "./BassStepEditor";
+import { useMetronomeStore } from "@/store/metronome";
 import { usePlaybackStore } from "@/store/playback";
 import { useSongStore } from "@/store/song";
 import {
@@ -134,6 +135,7 @@ export function SoundPanelBody({ embedded }: { embedded?: boolean }) {
               <Slider min={-40} max={6} step={0.5} value={[s.volume]} onValueChange={([v]) => s.setVolume(v)} />
             </Row>
             <Mixer />
+            <CountInToggle />
           </section>
 
           <Tabs value={tab} onValueChange={(v) => setTab(v as PartId)} className="pt-5">
@@ -424,6 +426,18 @@ export function ArpControls({ arp, onChange: setArp, hideTop }: { arp: ArpSettin
           <TextRow options={REPEAT_OPTIONS} value={arp.repeat} onChange={(v) => setArp({ repeat: v })} />
         </Row>
       )}
+    </div>
+  );
+}
+
+function CountInToggle() {
+  const countIn = useMetronomeStore((m) => m.countIn);
+  const setCountIn = useMetronomeStore((m) => m.setCountIn);
+  return (
+    <div className="flex items-center gap-2.5 rounded-lg border border-border bg-paper-shade/40 p-2.5">
+      <Switch checked={countIn} onCheckedChange={(b) => setCountIn(!!b)} aria-label="Count-in before recording" />
+      <span className="text-sm font-semibold">Count-in before recording</span>
+      <span className="ml-auto text-xs text-muted-foreground">1 bar</span>
     </div>
   );
 }

@@ -12,6 +12,8 @@ import { useSongStore, type SectionType } from "@/store/song";
 import { useUIStore } from "@/store/ui";
 import { addTakeCopyAsClip, clipEndSec, useRecordingsStore } from "@/store/recordings";
 import { startRecording, type RecorderHandle } from "@/lib/audio/recorder";
+import { scheduleCountIn } from "@/lib/audio/metronome";
+import { useMetronomeStore } from "@/store/metronome";
 import { ensureTempo } from "@/components/common/TempoGateDialog";
 import { putAudioBlob } from "@/lib/audio/blob-store";
 import { getAudioContext } from "@/lib/audio/context";
@@ -135,6 +137,12 @@ export function WriteStickyBar({ onRecordComplete, onEditorAction, onRecordStart
       if (!(await ensureTempo())) return;
       const ac = getAudioContext();
       if (ac.state === "suspended") await ac.resume();
+      if (useMetronomeStore.getState().countIn) {
+        const { bpm, beatsPerBar } = useSongStore.getState().meta;
+        const endAt = ac.currentTime + 0.1 + (beatsPerBar * 60) / bpm;
+        scheduleCountIn({ bpm, beatsPerBar, volume: Math.max(0.4, useMetronomeStore.getState().volume), endAt });
+        await new Promise((r) => setTimeout(r, (endAt - ac.currentTime) * 1000));
+      }
       const handle = await startRecording({ onLevel: setLevel });
       recorderRef.current = handle;
       recordStartedAtRef.current = Date.now();
