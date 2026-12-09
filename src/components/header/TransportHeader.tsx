@@ -51,7 +51,10 @@ import {
   ChevronRight,
   Settings,
   SlidersHorizontal,
+  Guitar,
+  Drum,
 } from "lucide-react";
+import { Slider } from "@/components/ui/slider";
 import { SoundPanelBody } from "@/components/sound/SoundPanel";
 import {
   DropdownMenu,
@@ -273,6 +276,8 @@ interface Props {
   onSelectMode: (m: AppMode) => void;
 }
 
+const CHIP = "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold bg-[var(--paper-shade)] text-[var(--ink)] hover:bg-accent";
+
 type MenuPage = "root" | "project" | "sound" | "app" | "appearance";
 
 const MENU_PAGES: { page: Exclude<MenuPage, "root">; label: string; hint: string; Icon: typeof Save }[] = [
@@ -341,6 +346,10 @@ export function TransportHeader({ isPlaying, setIsPlaying, tab, setTab, onTabSel
   const menuBtnRef = useRef<HTMLButtonElement>(null);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
+  const mix = useSoundStore((st) => st.mix);
+  const setMix = useSoundStore((st) => st.setMix);
+  const masterVolume = useSoundStore((st) => st.volume);
+  const setMasterVolume = useSoundStore((st) => st.setVolume);
   const [menuPage, setMenuPage] = useState<MenuPage>("root");
   useEffect(() => { if (!navOpen) setMenuPage("root"); }, [navOpen]);
   const { theme, toggleTheme } = useTheme();
@@ -622,6 +631,34 @@ export function TransportHeader({ isPlaying, setIsPlaying, tab, setTab, onTabSel
     });
   };
 
+  const exportStems = async () => {
+    const tracks = useRecordingsStore.getState().tracks;
+    if (!tracks.some((t) => t.clips.length > 0)) {
+      toast({ title: "No recorded tracks to export" });
+      return;
+    }
+    setNavOpen(false);
+    toast({ title: "Rendering stems — this may take a moment…" });
+    try {
+      await exportStemsAsZip(tracks, useSongStore.getState().meta.title, (p) => setStemsProgress(p));
+    } catch {
+      toast({ title: "Stem export failed", description: "Check the browser console for details." });
+    } finally {
+      setStemsProgress(null);
+    }
+  };
+
+  const exportMidi = () => {
+    const st = useSongStore.getState();
+    downloadMidi(st.sections, st.progression, st.meta);
+    setNavOpen(false);
+  };
+
+  const exportBackup = () => {
+    void downloadProjectZip(meta.title.replace(/\s+/g, "-").toLowerCase() + ".zip");
+    setNavOpen(false);
+  };
+
   const handleSave = async () => {
     try {
       const result = await saveProject();
@@ -899,21 +936,100 @@ export function TransportHeader({ isPlaying, setIsPlaying, tab, setTab, onTabSel
               </SheetHeader>
 
               {menuPage === "root" && (
-                <div className="mt-6 flex flex-col gap-2">
-                  {MENU_PAGES.map(({ page, label, hint, Icon }) => (
-                    <button
-                      key={page}
-                      type="button"
-                      onClick={() => setMenuPage(page)}
-                      className="flex w-full items-center gap-3 rounded-xl border border-border bg-background px-3 py-3 text-left hover:bg-accent"
-                    >
-                      <Icon className="h-5 w-5 shrink-0" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-bold">{label}</span>
-                        <span className="block truncate text-xs text-muted-foreground">{hint}</span>
-                      </span>
-                      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                    </button>
+                <div className="mt-6 flex flex-col gap-3">
+                  {MENU_PAGES.map(({ page, label, Icon }) => (
+                    <div key={page} className="rounded-xl border border-border bg-background">
+                      <button
+                        type="button"
+                        onClick={() => setMenuPage(page)}
+                        className="flex w-full items-center gap-3 px-3 py-3 text-left"
+                      >
+                        <Icon className="h-5 w-5 shrink-0" />
+                        <span className="min-w-0 flex-1 text-sm font-bold">{label}</span>
+                        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      </button>
+                      <div className="flex flex-wrap items-center gap-2 px-3 pb-3">
+                        {page === "project" && (
+                          <>
+                            <button type="button" className={CHIP} onClick={() => { void handleSave(); setNavOpen(false); }}>
+                              <Save className="h-3.5 w-3.5" /> Save
+                            </button>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <button type="button" className={CHIP}><Upload className="h-3.5 w-3.5" /> Load</button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="start">
+                                <DropdownMenuItem onClick={() => fileInputRef.current?.click()}>
+                                  <Upload className="h-4 w-4" /> From a .zip or .json file
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={openRecentProjects}>
+                                  <History className="h-4 w-4" /> Recent projects
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <button type="button" className={CHIP}><FileText className="h-3.5 w-3.5" /> Export</button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="start">
+                                <DropdownMenuItem onClick={() => { setExportOpen(true); setNavOpen(false); }}>
+                                  <FileText className="h-4 w-4" /> Lyrics
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={exportMidi}>
+                                  <Piano className="h-4 w-4" /> MIDI
+                                </DropdownMenuItem>
+                                <DropdownMenuItem disabled={stemsProgress !== null} onClick={() => void exportStems()}>
+                                  <Layers className="h-4 w-4" /> Stems
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={exportBackup}>
+                                  <Archive className="h-4 w-4" /> Backup (.zip)
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </>
+                        )}
+                        {page === "sound" && (
+                          <>
+                            {(["pad", "bass", "drums"] as const).map((part) => (
+                              <button
+                                key={part}
+                                type="button"
+                                aria-pressed={mix[part].on}
+                                onClick={() => setMix(part, { on: !mix[part].on })}
+                                className={cn(CHIP, mix[part].on && "ring-2 ring-primary")}
+                              >
+                                {part === "pad" ? <Piano className="h-3.5 w-3.5" /> : part === "bass" ? <Guitar className="h-3.5 w-3.5" /> : <Drum className="h-3.5 w-3.5" />}
+                                {part === "pad" ? "Pad" : part === "bass" ? "Bass" : "Drums"}
+                              </button>
+                            ))}
+                            <div className="flex w-full items-center gap-2 pt-1">
+                              <span className="text-xs font-semibold text-muted-foreground">Volume</span>
+                              <Slider className="flex-1" min={-40} max={6} step={0.5} value={[masterVolume]} onValueChange={([v]) => setMasterVolume(v)} aria-label="Master volume" />
+                            </div>
+                          </>
+                        )}
+                        {page === "app" && (
+                          <>
+                            <Link to="/help" onClick={() => setNavOpen(false)} className={CHIP}><HelpCircle className="h-3.5 w-3.5" /> Help</Link>
+                            <Link to="/defaults" onClick={() => setNavOpen(false)} className={CHIP}><RotateCcw className="h-3.5 w-3.5" /> Defaults</Link>
+                            <button type="button" className={CHIP} onClick={() => { guardedSetTab("chords"); setNavOpen(false); }}>
+                              <Compass className="h-3.5 w-3.5" /> Explore Chords
+                            </button>
+                          </>
+                        )}
+                        {page === "appearance" && (
+                          <>
+                            <button type="button" aria-pressed={theme === "dark"} onClick={toggleTheme} className={cn(CHIP, theme === "dark" && "ring-2 ring-primary")}>
+                              {theme === "dark" ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />} Dark mode
+                            </button>
+                            <span className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--paper-shade)] px-2.5 text-xs font-semibold text-[var(--ink)]">
+                              Tint
+                              <SectionColorPicker value={appTint.tint} onChange={(c) => appTint.setTint(c as SectionColor | null)} />
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    </div>
                   ))}
                 </div>
               )}
@@ -1026,26 +1142,7 @@ export function TransportHeader({ isPlaying, setIsPlaying, tab, setTab, onTabSel
                       className="flex-1 justify-start border-0 whitespace-normal h-auto min-h-10 text-left"
                       disabled={stemsProgress !== null}
                       style={{ background: "var(--accent)", color: "var(--accent-foreground)" }}
-                      onClick={async () => {
-                        const tracks = useRecordingsStore.getState().tracks;
-                        if (!tracks.some((t) => t.clips.length > 0)) {
-                          toast({ title: "No recorded tracks to export" });
-                          return;
-                        }
-                        setNavOpen(false);
-                        toast({ title: "Rendering stems — this may take a moment…" });
-                        try {
-                          await exportStemsAsZip(
-                            tracks,
-                            useSongStore.getState().meta.title,
-                            (p) => setStemsProgress(p),
-                          );
-                        } catch {
-                          toast({ title: "Stem export failed", description: "Check the browser console for details." });
-                        } finally {
-                          setStemsProgress(null);
-                        }
-                      }}
+                      onClick={exportStems}
                     >
                       <Layers className="h-4 w-4" />
                       {stemsProgress
