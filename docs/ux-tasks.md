@@ -225,3 +225,5 @@ Spec for E1: `docs/data-model-spec.md` (draft; see its "Built" note for what shi
 | 2026-12-09 | The In key chord blocks are removed; the Root rolodex rows carry their colours instead (diatonic roots tinted by the chord's root and quality, other notes plain) |
 | 2026-12-09 | Tablet and up (768px+) no longer open the old brown Edit Chord picker for existing chords: click, double-click, long-press and right-click all use the chord menu (the second click of a double-click is ignored so the picker can't replace it), and the menu's typed-chord pencil is phone-only |
 | 2026-12-09 | Liner notes and the key / time / bpm settings pill sit side by side (one row, two columns) under the song title at every screen size |
+| 2026-12-09 | Chords view: chord length grips show only on a selected / focused chord. The Instrument dropdown, Sound button (icon only) and Layers (now "Instr. Layers") share one tinted box |
+| 2026-12-09 | Sound panel is titled Sound Settings, "Master volume" is Volume Mixer, the Pad / Bass / Drums tabs have more space above them, and row headers (Sound, Bell ↔ Tine, …) are bold |
