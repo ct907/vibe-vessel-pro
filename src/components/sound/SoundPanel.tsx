@@ -84,7 +84,8 @@ function Section({
   );
 }
 
-export function SoundPanel({ open, onOpenChange }: Props) {
+/** The sound settings themselves, for the sheet and for the main menu's Sound page. */
+export function SoundPanelBody({ embedded }: { embedded?: boolean }) {
   const s = useSoundStore();
   const [tab, setTab] = useState<PartId>("pad");
   const presetDef = PRESET_BY_VALUE[s.preset];
@@ -101,8 +102,15 @@ export function SoundPanel({ open, onOpenChange }: Props) {
   };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full sm:max-w-md overflow-y-auto">
+    <>
+      {embedded ? (
+        <div className="flex items-center gap-2">
+          <Button size="icon" variant="outline" className="h-8 w-8" onClick={togglePlay} aria-label={isPlaying ? "Stop" : "Play"}>
+            {isPlaying ? <Square className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+          </Button>
+          <span className="text-sm font-bold text-[var(--ink-soft)]">Play the song</span>
+        </div>
+      ) : (
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2">
             <Music2 className="h-[1em] w-[1em]" />
@@ -118,6 +126,7 @@ export function SoundPanel({ open, onOpenChange }: Props) {
             </Button>
           </SheetTitle>
         </SheetHeader>
+      )}
 
         <div className="mt-5 space-y-4">
           <section className="space-y-3">
@@ -305,6 +314,15 @@ export function SoundPanel({ open, onOpenChange }: Props) {
             </Button>
           </div>
         </div>
+    </>
+  );
+}
+
+export function SoundPanel({ open, onOpenChange }: Props) {
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent side="right" className="w-full sm:max-w-md overflow-y-auto">
+        <SoundPanelBody />
       </SheetContent>
     </Sheet>
   );
