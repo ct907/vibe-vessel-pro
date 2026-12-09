@@ -221,3 +221,4 @@ Spec for E1: `docs/data-model-spec.md` (draft; see its "Built" note for what shi
 | 2026-12-09 | Lyrics view: the rule under a lyric line is invisible until the line is focused (chord or lyric), then fades in at full strength |
 | 2026-12-09 | Sections align left (notebook style) in Lyrics and Chords views; the desktop side panel no longer narrows the header banner, only the content under it |
 | 2026-12-09 | Chord edit menu: header reads "Edit Chord"; two titled groups, Chord Type (Root / Type / Ext rolodex, wider Root with a maj / min / dim label for the scale degree, plus the coloured chords in key) and Select and Move (select strip, move pad, length, octave, delete). On phones the page scrolls so the chord being edited stays above the menu |
+| 2026-12-09 | Song title, liner notes, key / time / bpm pill and the Record (timeline) view are left-aligned in every view, like the sections |

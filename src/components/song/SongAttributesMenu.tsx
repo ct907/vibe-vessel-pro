@@ -96,12 +96,12 @@ export function SongAttributesMenu({ activeTab }: { activeTab: "lyrics" | "chord
 
   return (
     <>
-    <div className="relative inline-flex max-w-full justify-center" ref={attrBtnRef}>
+    <div className="relative inline-flex max-w-full justify-start" ref={attrBtnRef}>
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="inline-flex w-[min(80vw,1200px)] items-center justify-center gap-1 mx-auto mt-0.5 type-label font-normal text-[var(--ink-soft)] hover:text-[var(--ink)] transition-colors rounded-full px-3 py-0.5"
+          className="inline-flex w-[min(80vw,1200px)] items-center justify-start gap-1 mt-0.5 type-label font-normal text-[var(--ink-soft)] hover:text-[var(--ink)] transition-colors rounded-full px-3 py-0.5"
           style={{ background: "var(--paper-shade)" }}
           aria-label="Song attributes and settings"
         >
@@ -109,7 +109,7 @@ export function SongAttributesMenu({ activeTab }: { activeTab: "lyrics" | "chord
           <ChevronDown className="h-3 w-3 opacity-70" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="center" className="w-[min(80vw,1200px)] max-w-none">
+      <PopoverContent align="start" className="w-[min(80vw,1200px)] max-w-none">
         <div className="text-sm font-semibold mb-1 px-1">Song settings</div>
         <div className="h-px bg-border mb-2" />
         <div className="p-2 flex flex-col gap-3 md:grid md:grid-cols-2 md:gap-x-10 md:gap-y-4 md:items-start">
