@@ -733,7 +733,7 @@ function PatternBlock({
                                   )}
                                 </span>
                               )}
-                              {(
+                              {(isActive || isSelected) && (
                                 <div
                                   role="slider"
                                   aria-label="Drag to resize chord length"
@@ -2136,6 +2136,7 @@ export function ProgressionsTab({ onSwitchTab: _onSwitchTab, showOnboarding = tr
       onClick={(e) => { if (e.target === e.currentTarget) setActiveChordId(null); }}
     >
       <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 rounded-xl p-1" style={{ background: "var(--paper-shade)" }}>
         <Select value={soundPreset} onValueChange={(v) => setSoundPreset(v as SoundPreset)}>
           <SelectTrigger className="h-9 w-auto min-w-0 max-w-[11rem]" aria-label="Instrument">
             <SelectValue />
@@ -2146,11 +2147,12 @@ export function ProgressionsTab({ onSwitchTab: _onSwitchTab, showOnboarding = tr
             ))}
           </SelectContent>
         </Select>
-        <Button size="sm" variant="outline" onClick={() => setSongSoundOpen(true)}>
-          <SlidersHorizontal className="h-4 w-4" />Sound
+        <Button size="sm" variant="outline" onClick={() => setSongSoundOpen(true)} aria-label="Sound settings" title="Sound settings">
+          <SlidersHorizontal className="h-4 w-4" />
         </Button>
         <SoundPanel open={songSoundOpen} onOpenChange={setSongSoundOpen} />
-        <LayerFillMenu trigger={<Button size="sm" variant="outline"><Layers className="h-4 w-4" />Layers</Button>} />
+        <LayerFillMenu trigger={<Button size="sm" variant="outline"><Layers className="h-4 w-4" />Instr. Layers</Button>} />
+        </div>
         <Button
           size="sm"
           variant="outline"

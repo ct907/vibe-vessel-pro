@@ -42,7 +42,7 @@ function Row({ label, value, children }: { label: React.ReactNode; value?: strin
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between">
-        <Label className="text-xs uppercase tracking-wide text-muted-foreground">{label}</Label>
+        <Label className="text-xs font-bold uppercase tracking-wide text-[var(--ink-soft)]">{label}</Label>
         {value !== undefined && (
           <span className="font-mono-chord text-xs text-foreground tabular-nums">{value}</span>
         )}
@@ -106,7 +106,7 @@ export function SoundPanel({ open, onOpenChange }: Props) {
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2">
             <Music2 className="h-[1em] w-[1em]" />
-            <span>Sound</span>
+            <span>Sound Settings</span>
             <Button
               size="icon"
               variant="outline"
@@ -121,13 +121,13 @@ export function SoundPanel({ open, onOpenChange }: Props) {
 
         <div className="mt-5 space-y-4">
           <section className="space-y-3">
-            <Row label="Master volume" value={fmtDb(s.volume)}>
+            <Row label="Volume Mixer" value={fmtDb(s.volume)}>
               <Slider min={-40} max={6} step={0.5} value={[s.volume]} onValueChange={([v]) => s.setVolume(v)} />
             </Row>
             <Mixer />
           </section>
 
-          <Tabs value={tab} onValueChange={(v) => setTab(v as PartId)}>
+          <Tabs value={tab} onValueChange={(v) => setTab(v as PartId)} className="pt-5">
             <TabsList className="w-full">
               <TabsTrigger value="pad" className="flex-1 gap-1.5"><Piano className="h-4 w-4" />Pad</TabsTrigger>
               <TabsTrigger value="bass" className="flex-1 gap-1.5"><Guitar className="h-4 w-4" />Bass</TabsTrigger>

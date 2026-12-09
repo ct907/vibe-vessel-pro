@@ -96,16 +96,16 @@ export function SongAttributesMenu({ activeTab }: { activeTab: "lyrics" | "chord
 
   return (
     <>
-    <div className="relative inline-flex max-w-full justify-start" ref={attrBtnRef}>
+    <div className="relative flex w-full min-w-0 justify-start" ref={attrBtnRef}>
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="inline-flex w-[min(80vw,1200px)] items-center justify-start gap-1 mt-0.5 type-label font-normal text-[var(--ink-soft)] hover:text-[var(--ink)] transition-colors rounded-full px-3 py-0.5"
+          className="flex w-full min-w-0 items-center justify-start gap-1 type-label font-normal text-[var(--ink-soft)] hover:text-[var(--ink)] transition-colors rounded-full px-3 py-0.5"
           style={{ background: "var(--paper-shade)" }}
           aria-label="Song attributes and settings"
         >
-          <span>{meta.keyRoot} {modeLabel} | {meta.beatsPerBar}/{meta.beatUnit} | {meta.bpm} bpm</span>
+          <span className="truncate">{meta.keyRoot} {modeLabel} | {meta.beatsPerBar}/{meta.beatUnit} | {meta.bpm} bpm</span>
           <ChevronDown className="h-3 w-3 opacity-70" />
         </button>
       </PopoverTrigger>
