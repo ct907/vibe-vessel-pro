@@ -105,7 +105,7 @@ const Index = () => {
   const inEditor = location.pathname !== "/";
 
   return (
-    <div className="min-h-screen bg-paper text-foreground flex flex-col isolate" style={{ paddingRight: "var(--side-panel-w, 0px)" }}>
+    <div className="min-h-screen bg-paper text-foreground flex flex-col isolate">
       {bg.pattern !== "none" && (
         <div
           className="fixed inset-0 pointer-events-none"
@@ -129,7 +129,7 @@ const Index = () => {
         enableDefaultSensors={false}
         sensors={[useInstantMouseSensor, useKeyboardSensor, useInstantTouchSensor]}
       >
-        <main className="flex-1 mx-auto w-full max-w-6xl px-4 pb-[max(8rem,var(--chord-sheet-h,0px))]">
+        <main className="flex-1 mx-auto w-full max-w-6xl px-4 pb-[max(8rem,var(--chord-sheet-h,0px))]" style={{ paddingRight: "calc(1rem + var(--side-panel-w, 0px))" }}>
           <h2 className="sr-only">Songwriter's Notebook — write and arrange</h2>
 
           {isOverlay ? (

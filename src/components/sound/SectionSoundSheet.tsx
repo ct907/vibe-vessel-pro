@@ -245,8 +245,10 @@ function GrooveTile({ part, sectionId, active }: { part: PartId; sectionId: stri
   );
 }
 
-function PartDropdown({ part, sectionId }: { part: PartId; sectionId: string }) {
-  const [open, setOpen] = useState(false);
+export function PartDropdown({ part, sectionId, open: openProp, onOpenChange }: { part: PartId; sectionId: string; open?: boolean; onOpenChange?: (o: boolean) => void }) {
+  const [openInner, setOpenInner] = useState(false);
+  const open = openProp ?? openInner;
+  const setOpen = (o: boolean) => { setOpenInner(o); onOpenChange?.(o); };
   const [quick, setQuick] = useState<Quick | null>(null);
   const { on, changed, text, sound, groove } = usePartSummary(part, sectionId);
   const Icon = PART_ICON[part];

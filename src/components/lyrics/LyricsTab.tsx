@@ -613,7 +613,7 @@ function LineRow({
                 <ChordChip
                   chord={anchor.chord}
                   variant="ink"
-                  size="sm"
+                  size="md"
                   audition={true}
                   octave={anchor.chord.octave ?? 4}
                   keyChangeOffset={effectiveOffset}
@@ -908,7 +908,7 @@ function LineRow({
           </div>
         )}
       </div>
-      <div aria-hidden="true" style={{ height: 1, background: "var(--cocoa)" }} />
+      <div aria-hidden="true" className="transition-opacity duration-150" style={{ height: 1, background: "var(--cocoa)", opacity: lineFocused ? 1 : 0 }} />
       </>)}
       {lineFocused && !line._isChordOverflow && (lineChords.length >= 2 || hasActiveChordInLine) && (
         <div className="mt-1.5 mb-1 flex items-center gap-2" onMouseDown={(e) => e.preventDefault()}>
@@ -1238,9 +1238,9 @@ function SectionCard({
           style={{
             padding: "5px 12px",
             background: "transparent",
-            color: "inherit",
+            color: "var(--ink)",
             fontFamily: "'Nunito', system-ui, sans-serif",
-            fontWeight: 700,
+            fontWeight: 800,
             fontSize: "var(--type-label)",
             letterSpacing: "0.06em",
             textTransform: "uppercase",

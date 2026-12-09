@@ -1,7 +1,8 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSongStore, type LayerClip, type LayerPart } from "@/store/song";
 import { resolveBass, resolveDrums, resolvePad, useSoundStore } from "@/store/sound";
-import { Drum, Guitar, Piano, Plus, Trash2, Undo2 } from "lucide-react";
+import { Drum, Guitar, Piano, Plus, SlidersHorizontal, Trash2, Undo2 } from "lucide-react";
+import { PartDropdown } from "@/components/sound/SectionSoundSheet";
 import { cn } from "@/lib/utils";
 import { useUIStore } from "@/store/ui";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -36,6 +37,15 @@ export function SoundLayers({ sectionId, lineId, bars, beatsPerBar }: {
     drums: resolveDrums(sound, sectionId).on,
   };
   const [sel, setSel] = useState<Selected | null>(null);
+  const [focusPart, setFocusPart] = useState<LayerPart | null>(null);
+  const [openPart, setOpenPart] = useState<LayerPart | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!focusPart || openPart) return;
+    const off = (e: PointerEvent) => { if (!rootRef.current?.contains(e.target as Node)) setFocusPart(null); };
+    document.addEventListener("pointerdown", off, true);
+    return () => document.removeEventListener("pointerdown", off, true);
+  }, [focusPart, openPart]);
   const splitTool = useUIStore((s) => s.layerSplitTool);
   const laneRefs = useRef<Partial<Record<LayerPart, HTMLDivElement | null>>>({});
   const drag = useRef<{ part: LayerPart; index: number; edge: "start" | "end" } | null>(null);
@@ -52,12 +62,13 @@ export function SoundLayers({ sectionId, lineId, bars, beatsPerBar }: {
   const selClip = sel ? clipsOf(sel.part)[sel.index] : undefined;
 
   return (
-    <div data-chord-keep className="mt-1.5 flex flex-col gap-2" aria-label="Sound layers">
+    <div ref={rootRef} data-chord-keep className="mt-1.5 flex flex-col gap-2" aria-label="Sound layers">
       {PARTS.map(({ part, label, Icon, color }) => {
         const clips = clipsOf(part);
         const follows = !own?.[part];
         return (
-          <div key={part} className="flex items-stretch gap-2">
+          <div key={part} className="flex flex-col gap-2">
+          <div className="flex items-stretch gap-2" onPointerDownCapture={() => setFocusPart(part)}>
             <div
               ref={(el) => { laneRefs.current[part] = el; }}
               role="group"
@@ -170,7 +181,22 @@ export function SoundLayers({ sectionId, lineId, bars, beatsPerBar }: {
                 );
               })}
             </div>
-            <span aria-hidden className="w-11 shrink-0" />
+            <div className="flex w-11 shrink-0 items-center justify-center">
+              {(focusPart === part || openPart === part) && (
+                <button
+                  type="button"
+                  aria-label={`${label} options`}
+                  aria-expanded={openPart === part}
+                  onClick={(e) => { e.stopPropagation(); setOpenPart(openPart === part ? null : part); }}
+                  className={cn("inline-flex h-7 w-9 items-center justify-center rounded-md", openPart === part ? "bg-primary/25 text-[var(--ink)]" : "bg-[var(--paper-shade)] text-[var(--ink-soft)]")}
+                  style={{ boxShadow: "var(--shadow-recess)" }}
+                >
+                  <SlidersHorizontal className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          </div>
+          {openPart === part && <PartDropdown part={part} sectionId={sectionId} open onOpenChange={(o) => { if (!o) setOpenPart(null); }} />}
           </div>
         );
       })}

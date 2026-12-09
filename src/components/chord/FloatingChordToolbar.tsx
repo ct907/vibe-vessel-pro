@@ -189,6 +189,28 @@ export function FloatingChordToolbar({
   useSidePanel(docked && effectiveExpanded, panelW);
 
   // The docked panel starts under the header banner (Lyrics / Chords / Record) while it's on screen.
+  const [menuEl, setMenuEl] = useState<HTMLDivElement | null>(null);
+  const activeId = activeChord?.id;
+  // On phones the menu covers the page: pad it and scroll the chord being edited clear of the menu.
+  useEffect(() => {
+    if (docked || !effectiveExpanded || !menuEl) return;
+    const root = document.documentElement;
+    const clearance = () => menuEl.offsetHeight + (hideTrigger ? 64 : 16);
+    root.style.setProperty("--chord-sheet-h", `${clearance()}px`);
+    const id = window.setTimeout(() => {
+      if (!activeId) return;
+      const el = document.querySelector<HTMLElement>(`[data-chip-anchor="${activeId}"],[data-pattern-chord="${activeId}"]`);
+      if (!el) return;
+      const limit = window.innerHeight - clearance() - 12;
+      const rect = el.getBoundingClientRect();
+      if (rect.bottom > limit) window.scrollBy({ top: rect.bottom - limit, behavior: "smooth" });
+    }, 80);
+    return () => {
+      window.clearTimeout(id);
+      root.style.removeProperty("--chord-sheet-h");
+    };
+  }, [docked, effectiveExpanded, menuEl, activeId, hideTrigger]);
+
   const [panelTop, setPanelTop] = useState(0);
   useEffect(() => {
     if (!docked || !effectiveExpanded) return;
@@ -271,17 +293,11 @@ export function FloatingChordToolbar({
 
   const header = (
     <div className="flex items-center gap-1 border-b px-3 py-1.5">
-      <span
-        className={cn(
-          "flex-1 text-center text-base font-mono-chord font-semibold select-none truncate",
-          "dark:text-[var(--cocoa-foreground)]",
-          hasContext ? "text-foreground" : "capitalize text-[var(--ink-soft)]",
-        )}
-      >
-        {middleLabel}
+      <span className="flex-1 text-center text-base font-display font-bold select-none truncate dark:text-[var(--cocoa-foreground)] text-foreground">
+        Edit Chord
       </span>
       {onEditChord && !docked && (
-        <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" disabled={!activeChord} onClick={onEditChord} aria-label="Edit chord" title="Edit chord">
+        <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" disabled={!activeChord} onClick={onEditChord} aria-label="Edit chord" title="Type a chord">
           <Pencil className="h-5 w-5" />
         </Button>
       )}
@@ -301,17 +317,53 @@ export function FloatingChordToolbar({
     </div>
   );
 
-  // Bento body: Root/Type/Ext on top, a full-width Select row, then the Move
-  // pad, the Length / Octave rows beside it, and a full-height Delete.
+  const sectionHead = (text: string) => (
+    <div className="px-3 pb-1 pt-2.5 text-[11px] font-bold uppercase tracking-wide text-[var(--ink-soft)] dark:text-[var(--cocoa-foreground)] select-none">{text}</div>
+  );
+
+  const current = quality?.chord?.display;
+  const inKey = quality && (
+    <div className="mt-2 grid grid-cols-4 gap-1.5" role="group" aria-label="Chords in key">
+      {nashvilleLadder(quality.keyRoot, quality.keyMode).map(({ chord, numeral }) => {
+        const colors = getChordColorClasses(chord);
+        const isCurrent = chord.display === current;
+        return (
+          <button
+            key={numeral}
+            type="button"
+            disabled={qualityDisabled}
+            onClick={() => quality.onChange(chord)}
+            aria-pressed={isCurrent}
+            className={cn(
+              "flex flex-col items-start rounded-lg px-2 py-1 text-left noise-texture-chip transition-shadow disabled:opacity-40",
+              colors.className,
+              isCurrent && "ring-2 ring-primary",
+            )}
+            style={colors.style}
+          >
+            <span className="font-mono-chord text-sm font-semibold leading-tight">{chord.display}</span>
+            <span className="text-[10px] leading-tight opacity-70">{numeral}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  // Two groups: Chord Type (rolodex + chords in key) and Select and Move.
   const bento = (
-    <div className="flex flex-col divide-y">
+    <div className="flex flex-col">
       {quality && (
-        <div className="px-3 py-2">
-          <ChordQualityRoller chord={quality.chord} keyRoot={quality.keyRoot} disabled={qualityDisabled} onChange={quality.onChange} />
+        <div className="px-3 pb-3">
+          {sectionHead("Chord Type")}
+          <div className="-mx-3 px-3">
+            <ChordQualityRoller chord={quality.chord} keyRoot={quality.keyRoot} keyMode={quality.keyMode} disabled={qualityDisabled} onChange={quality.onChange} />
+            {inKey}
+          </div>
         </div>
       )}
-      <div className="flex items-center gap-1 px-3 py-2 bg-[var(--paper-shade-soft)] dark:bg-[var(--ink-soft)]">
-        <span className={cn("mr-auto", label)}>Select</span>
+      <div className="border-t">{sectionHead("Select and Move")}</div>
+      <div className="flex items-center gap-1 border-y px-3 py-2 bg-[var(--paper-shade-soft)] dark:bg-[var(--ink-soft)]">
+        <span className={cn("mr-auto truncate", label)}>{hasSelection || multiSelectMode ? middleLabel : "Select"}</span>
         <Button
           size="icon"
           variant="ghost"
@@ -422,7 +474,6 @@ export function FloatingChordToolbar({
   );
 
   if (docked) {
-    const current = quality?.chord?.display;
     // Portalled: a transformed ancestor would otherwise pin "fixed" to itself.
     return createPortal(
       <aside
@@ -440,36 +491,7 @@ export function FloatingChordToolbar({
         {pasteMode ? pasteHint : (
           <>
             {header}
-            <div className="border-b">{bento}</div>
-            {quality && (
-              <div className="px-3 py-3">
-                <div className={cn("mb-2", label)}>In key</div>
-                <div className="grid grid-cols-2 gap-2">
-                  {nashvilleLadder(quality.keyRoot, quality.keyMode).map(({ chord, numeral }) => {
-                    const colors = getChordColorClasses(chord);
-                    const isCurrent = chord.display === current;
-                    return (
-                      <button
-                        key={numeral}
-                        type="button"
-                        disabled={qualityDisabled}
-                        onClick={() => quality.onChange(chord)}
-                        aria-pressed={isCurrent}
-                        className={cn(
-                          "flex flex-col items-start rounded-xl px-3 py-2 text-left noise-texture-chip transition-shadow disabled:opacity-40",
-                          colors.className,
-                          isCurrent && "ring-2 ring-primary",
-                        )}
-                        style={colors.style}
-                      >
-                        <span className="font-mono-chord text-base font-semibold">{chord.display}</span>
-                        <span className="text-xs opacity-70">{numeral}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+            {bento}
           </>
         )}
       </aside>,
@@ -496,13 +518,14 @@ export function FloatingChordToolbar({
       )}
 
       <div
+        ref={setMenuEl}
         role="toolbar"
         aria-label="Chord editing toolbar"
         style={{ ...ANIM_STYLE, background: MENU_BG }}
         className={cn(
           "absolute bottom-0 left-1/2 -translate-x-1/2 origin-bottom pointer-events-auto",
-          "rounded-2xl border dark:!bg-[var(--cocoa-soft)] dark:text-[var(--cocoa-foreground)] shadow-lg overflow-hidden",
-          "w-[22rem] max-w-[calc(100vw-2rem)]",
+          "rounded-2xl border dark:!bg-[var(--cocoa-soft)] dark:text-[var(--cocoa-foreground)] shadow-lg overflow-y-auto",
+          "w-[22rem] max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-8rem)]",
           effectiveExpanded ? "scale-100 opacity-100" : "scale-0 opacity-0 pointer-events-none",
         )}
       >
