@@ -81,6 +81,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ConfirmDeleteDialog } from "@/components/common/ConfirmDeleteDialog";
+import { LayerStripe } from "@/components/progressions/SoundLayers";
 import { SpiceSheet } from "@/components/progressions/SpiceSheet";
 import { SectionDragHandle } from "@/components/section/SectionDragHandle";
 import { SectionAudioStrip } from "@/components/section/SectionAudioStrip";
@@ -909,6 +910,7 @@ function LineRow({
         )}
       </div>
       <div aria-hidden="true" className="transition-opacity duration-150" style={{ height: 1, background: "var(--cocoa)", opacity: lineFocused ? 1 : 0 }} />
+      {lineBlock && <LayerStripe sectionId={sectionId} lineId={line.id} bars={Math.max(1, lineBlock.bars)} />}
       </>)}
       {lineFocused && !line._isChordOverflow && (lineChords.length >= 2 || hasActiveChordInLine) && (
         <div className="mt-1.5 mb-1 flex items-center gap-2" onMouseDown={(e) => e.preventDefault()}>

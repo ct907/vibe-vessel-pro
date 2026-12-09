@@ -843,7 +843,7 @@ function PatternBlock({
       </div>
 
       {pattern.lineId && (
-        <SoundLayers sectionId={pattern.sectionId ?? pattern.id} lineId={pattern.lineId} bars={Math.max(1, pattern.bars)} beatsPerBar={pattern.beatsPerBar} />
+        <SoundLayers sectionId={pattern.sectionId ?? pattern.id} patternId={pattern.id} lineId={pattern.lineId} bars={Math.max(1, pattern.bars)} beatsPerBar={pattern.beatsPerBar} />
       )}
 
       {(focused || !!activeChordInThisBlock) && (

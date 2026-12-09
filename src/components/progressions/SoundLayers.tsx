@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useSongStore, type LayerClip, type LayerPart } from "@/store/song";
 import { resolveBass, resolveDrums, resolvePad, useSoundStore } from "@/store/sound";
-import { Drum, Guitar, Piano, Plus, SlidersHorizontal, Trash2, Undo2 } from "lucide-react";
+import { Drum, Guitar, Piano, Play, Plus, SlidersHorizontal, Trash2, Undo2 } from "lucide-react";
 import { PartDropdown } from "@/components/sound/SectionSoundSheet";
 import { cn } from "@/lib/utils";
 import { useUIStore } from "@/store/ui";
+import { usePlaybackStore } from "@/store/playback";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 const PARTS: { part: LayerPart; label: string; Icon: typeof Piano; color: string }[] = [
@@ -22,8 +23,9 @@ type Selected = { part: LayerPart; index: number; bar: number };
  * bars; tap a clip to select it for Remove / Follow section. With the Edit
  * menu's Split tool on, tapping a clip cuts it at the nearest bar line.
  */
-export function SoundLayers({ sectionId, lineId, bars, beatsPerBar }: {
+export function SoundLayers({ sectionId, lineId, patternId, bars, beatsPerBar }: {
   sectionId: string;
+  patternId?: string;
   lineId: string;
   bars: number;
   beatsPerBar: number;
@@ -36,6 +38,7 @@ export function SoundLayers({ sectionId, lineId, bars, beatsPerBar }: {
     bass: resolveBass(sound, sectionId).on,
     drums: resolveDrums(sound, sectionId).on,
   };
+  const linePlaying = usePlaybackStore((s) => !!patternId && s.current?.patternId === patternId);
   const [sel, setSel] = useState<Selected | null>(null);
   const [focusPart, setFocusPart] = useState<LayerPart | null>(null);
   const [openPart, setOpenPart] = useState<LayerPart | null>(null);
@@ -155,6 +158,9 @@ export function SoundLayers({ sectionId, lineId, bars, beatsPerBar }: {
                   >
                     <Icon className="h-3 w-3 shrink-0" />
                     <span className="truncate">{label}</span>
+                    {linePlaying && (
+                      <Play aria-label={`${label} playing`} className="h-2.5 w-2.5 shrink-0 animate-pulse fill-current" />
+                    )}
                     {!splitTool && (["start", "end"] as const).map((edge) => (
                       <span
                         key={edge}
@@ -234,6 +240,44 @@ export function SoundLayers({ sectionId, lineId, bars, beatsPerBar }: {
         </div>
       )}
       <span className="sr-only">{beatsPerBar} beats a bar</span>
+    </div>
+  );
+}
+
+/** Read-only 4px lanes (4px apart) mirroring a line's sound-layer clips, for the Lyrics and Record views. */
+export function LayerStripe({ sectionId, lineId, bars }: { sectionId: string; lineId: string; bars: number }) {
+  const own = useSongStore((s) => s.sections.find((x) => x.id === sectionId)?.layerClips?.[lineId]);
+  const sound = useSoundStore();
+  const on: Record<LayerPart, boolean> = {
+    pad: resolvePad(sound, sectionId).on,
+    bass: resolveBass(sound, sectionId).on,
+    drums: resolveDrums(sound, sectionId).on,
+  };
+  const lanes = PARTS.map(({ part, color }) => ({
+    part,
+    color,
+    follows: !own?.[part],
+    clips: own?.[part] ?? (on[part] ? [{ start: 0, len: bars }] : []),
+  }));
+  if (!lanes.some((l) => l.clips.length)) return null;
+  return (
+    <div aria-hidden className="mt-1 flex flex-col gap-1">
+      {lanes.map(({ part, color, follows, clips }) => (
+        <div key={part} className="relative h-1">
+          {clips.map((c, i) => (
+            <span
+              key={i}
+              className="absolute inset-y-0 rounded-full"
+              style={{
+                left: `${(c.start / bars) * 100}%`,
+                width: `${(c.len / bars) * 100}%`,
+                background: color,
+                opacity: follows ? 0.55 : 1,
+              }}
+            />
+          ))}
+        </div>
+      ))}
     </div>
   );
 }
