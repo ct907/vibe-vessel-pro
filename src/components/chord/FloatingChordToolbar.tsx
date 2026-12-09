@@ -3,12 +3,11 @@ import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useUIStore } from "@/store/ui";
-import { useIsDesktop } from "@/hooks/use-mobile";
+import { useIsDesktop, useIsMobile } from "@/hooks/use-mobile";
 import { useDockedPanelWidth, useSidePanel } from "@/hooks/use-side-panel";
 import { cn } from "@/lib/utils";
 import { ChordQualityRoller } from "./ChordQualityRoller";
-import { nashvilleLadder, type ChordSymbol, type Mode as KeyMode } from "@/lib/music/chords";
-import { getChordColorClasses } from "@/lib/music/chordColor";
+import type { ChordSymbol, Mode as KeyMode } from "@/lib/music/chords";
 import {
   Pencil,
   ChevronLeft,
@@ -152,6 +151,7 @@ export function FloatingChordToolbar({
   onExitEdit,
 }: FloatingChordToolbarProps) {
   const isDesktop = useIsDesktop();
+  const isMobile = useIsMobile();
   const focusedEditorOpen = useUIStore((s) => s.focusedEditorOpen);
   const setToolbarExpanded = useUIStore((s) => s.setToolbarExpanded);
   const multiSelectMode = useUIStore((s) => s.multiSelectMode);
@@ -296,7 +296,7 @@ export function FloatingChordToolbar({
       <span className="flex-1 text-center text-base font-display font-bold select-none truncate dark:text-[var(--cocoa-foreground)] text-foreground">
         Edit Chord
       </span>
-      {onEditChord && !docked && (
+      {onEditChord && isMobile && (
         <Button size="icon" variant="ghost" className="h-7 w-7 shrink-0" disabled={!activeChord} onClick={onEditChord} aria-label="Edit chord" title="Type a chord">
           <Pencil className="h-5 w-5" />
         </Button>
@@ -322,33 +322,6 @@ export function FloatingChordToolbar({
   );
 
   const current = quality?.chord?.display;
-  const inKey = quality && (
-    <div className="mt-2 grid grid-cols-4 gap-1.5" role="group" aria-label="Chords in key">
-      {nashvilleLadder(quality.keyRoot, quality.keyMode).map(({ chord, numeral }) => {
-        const colors = getChordColorClasses(chord);
-        const isCurrent = chord.display === current;
-        return (
-          <button
-            key={numeral}
-            type="button"
-            disabled={qualityDisabled}
-            onClick={() => quality.onChange(chord)}
-            aria-pressed={isCurrent}
-            className={cn(
-              "flex flex-col items-start rounded-lg px-2 py-1 text-left noise-texture-chip transition-shadow disabled:opacity-40",
-              colors.className,
-              isCurrent && "ring-2 ring-primary",
-            )}
-            style={colors.style}
-          >
-            <span className="font-mono-chord text-sm font-semibold leading-tight">{chord.display}</span>
-            <span className="text-[10px] leading-tight opacity-70">{numeral}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
-
   // Two groups: Chord Type (rolodex + chords in key) and Select and Move.
   const bento = (
     <div className="flex flex-col">
@@ -357,7 +330,6 @@ export function FloatingChordToolbar({
           {sectionHead("Chord Type")}
           <div className="-mx-3 px-3">
             <ChordQualityRoller chord={quality.chord} keyRoot={quality.keyRoot} keyMode={quality.keyMode} disabled={qualityDisabled} onChange={quality.onChange} />
-            {inKey}
           </div>
         </div>
       )}

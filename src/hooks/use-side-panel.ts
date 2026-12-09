@@ -31,8 +31,8 @@ function useMedia(query: string) {
   return matches;
 }
 
-/** True when a side panel docks right now — for event handlers that can't wait on a hook. */
-export const docksSidePanel = () => window.matchMedia("(min-width: 1024px)").matches;
+/** True when existing chords are edited in the chord menu rather than the picker (tablet and up) — for event handlers that can't wait on a hook. */
+export const editsInChordMenu = () => window.matchMedia("(min-width: 768px)").matches;
 
 /** Width of the right-hand panel, or 0 when the screen is too narrow to dock one (then panels are sheets). */
 export function useDockedPanelWidth() {
