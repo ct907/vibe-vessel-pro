@@ -23,6 +23,29 @@ export function stepStop(text: string, pos: number, dir: -1 | 1): number | null 
 }
 
 /**
+ * One arrow press for a chord: where it goes and which side of any chord already there.
+ * A neighbour in the way is swapped with (so each press changes the order by one);
+ * otherwise the chord steps to the next stop. Null at the line's edge.
+ */
+export function planStep(
+  text: string,
+  ids: string[],
+  stored: Record<string, number> | undefined,
+  id: string,
+  dir: -1 | 1,
+): { pos: number; side: -1 | 1 } | null {
+  const positions = resolveTextPositions(text, ids, stored);
+  const k = ids.indexOf(id);
+  if (k < 0) return null;
+  const to = stepStop(text, positions[k], dir);
+  const neighbour = positions[k + dir];
+  if (neighbour !== undefined && (to === null || (dir === -1 ? neighbour >= to : neighbour <= to))) {
+    return { pos: neighbour, side: dir };
+  }
+  return to === null ? null : { pos: to, side: dir };
+}
+
+/**
  * Text position for each chord, in the order given (left to right on the line).
  * A chord with no stored position spreads over the words by rank. Order never goes backwards.
  */

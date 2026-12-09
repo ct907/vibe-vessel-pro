@@ -227,3 +227,4 @@ Spec for E1: `docs/data-model-spec.md` (draft; see its "Built" note for what shi
 | 2026-12-09 | Liner notes and the key / time / bpm settings pill sit side by side (one row, two columns) under the song title at every screen size |
 | 2026-12-09 | Chords view: chord length grips show only on a selected / focused chord. The Instrument dropdown, Sound button (icon only) and Layers (now "Instr. Layers") share one tinted box |
 | 2026-12-09 | Sound panel is titled Sound Settings, "Master volume" is Volume Mixer, the Pad / Bass / Drums tabs have more space above them, and row headers (Sound, Bell ↔ Tine, …) are bold |
+| 2026-12-09 | Lyrics move arrows (←/→) now move a chord one place per press: a chord in the way is swapped with (so 4 → 3 → 2 → 1 in order), otherwise it steps to the next word; previously chords passed several neighbours at once and a press could look like nothing happened |
