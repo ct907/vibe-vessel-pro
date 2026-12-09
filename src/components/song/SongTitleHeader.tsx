@@ -50,8 +50,8 @@ export function SongTitleHeader({ activeTab, metaSlot }: Props) {
           onChange={(e) => setDescription(e.target.value)}
           placeholder="Add liner notes…"
           rows={1}
-          style={{ background: "var(--paper-shade)", boxShadow: "var(--shadow-recess)" }}
-          className="w-full min-w-0 resize-none overflow-hidden rounded-lg border-0 outline-none type-label leading-snug text-ink-soft placeholder:text-muted-foreground/50 px-2.5 py-1.5 break-words text-left"
+          style={{ background: "var(--paper-shade)" }}
+          className="w-full min-w-0 resize-none overflow-hidden rounded-full border-0 outline-none type-label leading-snug text-ink-soft placeholder:text-muted-foreground/50 px-3 py-0.5 break-words text-left"
         />
         <div className="flex min-w-0 flex-wrap items-center justify-start gap-2">
           <SongAttributesMenu activeTab={activeTab} />
