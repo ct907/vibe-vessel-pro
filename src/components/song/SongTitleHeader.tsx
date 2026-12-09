@@ -40,7 +40,7 @@ export function SongTitleHeader({ activeTab, metaSlot }: Props) {
           onChange={(e) => setTitle(e.target.value.replace(/\n/g, ""))}
           placeholder="Song Title"
           rows={1}
-          className="w-full min-w-0 resize-none overflow-hidden bg-transparent border-0 outline-none font-display type-title leading-tight text-foreground placeholder:text-muted-foreground/50 px-10 py-1 break-words text-center font-bold mt-1.5"
+          className="w-full min-w-0 resize-none overflow-hidden bg-transparent border-0 outline-none font-display type-title leading-tight text-foreground placeholder:text-muted-foreground/50 px-1 py-1 break-words text-left font-bold mt-1.5"
         />
       </div>
       <textarea
@@ -49,9 +49,9 @@ export function SongTitleHeader({ activeTab, metaSlot }: Props) {
         onChange={(e) => setDescription(e.target.value)}
         placeholder="Add liner notes…"
         rows={1}
-        className="w-full min-w-0 resize-none overflow-hidden bg-transparent border-0 outline-none type-label leading-snug text-ink-soft placeholder:text-muted-foreground/50 px-0 pb-1 break-words text-center"
+        className="w-full min-w-0 resize-none overflow-hidden bg-transparent border-0 outline-none type-label leading-snug text-ink-soft placeholder:text-muted-foreground/50 px-1 pb-1 break-words text-left"
       />
-      <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+      <div className="mt-1 flex flex-wrap items-center justify-start gap-2">
         <SongAttributesMenu activeTab={activeTab} />
         {metaSlot}
       </div>

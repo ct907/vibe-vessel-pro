@@ -24,7 +24,7 @@ import { usePlaybackStore } from "@/store/playback";
 import { LEAD_IN, anchorStops, resolveTextPositions, stepStop } from "@/lib/lyric-anchor";
 import { ChordChip } from "@/components/chord/ChordChip";
 import { ChordPickerSheet } from "@/components/chord/ChordPickerSheet";
-import { docksSidePanel, useDockedPanelWidth } from "@/hooks/use-side-panel";
+import { editsInChordMenu } from "@/hooks/use-side-panel";
 import { JamCanvas } from "@/components/chord/JamCanvas";
 import { parseChord, ChordSymbol } from "@/lib/music/chords";
 import { playChord } from "@/lib/music/audio";
@@ -532,7 +532,7 @@ function LineRow({
             if (t.closest("[data-slot-index]")) return;
             // A chord click can dock the edit panel and shift the row, so the
             // second click of a double-click lands here; it isn't an add.
-            if (e.detail > 1 && docksSidePanel()) return;
+            if (e.detail > 1 && editsInChordMenu()) return;
             if (pasteMode) { onPasteAtSlot?.(0); return; }
             setFocusedPattern(null);
             onChordFocus(line.id);
@@ -567,12 +567,12 @@ function LineRow({
                 onDoubleClick={(e) => {
                   e.stopPropagation();
                   // Docked, the first click already opened the edit panel (and shifted the row).
-                  if (docksSidePanel()) return;
+                  if (editsInChordMenu()) return;
                   onSetActiveChordId(null);
                   onPickerOpen(line.id, slotIdx, anchor.id);
                 }}
                 onClickCapture={(e) => {
-                  if (e.detail > 1 && docksSidePanel()) e.stopPropagation();
+                  if (e.detail > 1 && editsInChordMenu()) e.stopPropagation();
                 }}
                 onContextMenu={(e) => {
                   e.preventDefault();
@@ -1713,7 +1713,6 @@ export function LyricsTab({ onSwitchTab, showOnboarding = true }: LyricsTabProps
 
   const isMobile = useIsMobile();
   const isDesktop = useIsDesktop();
-  const dockedPanelW = useDockedPanelWidth();
   const { enabled: onboardingEnabled, lyricsStep, setLyricsStep, featureStep, setFeatureStep, featureDone, showNewSongPrompt, dismissNewSongPrompt, disable: disableOnboarding, dismissedKey, dismissCoachMark } = useOnboardingStore();
   const canShowCoachMark = onboardingEnabled && showOnboarding;
   const lyricsRootRef = useRef<HTMLDivElement>(null);
@@ -1999,8 +1998,8 @@ export function LyricsTab({ onSwitchTab, showOnboarding = true }: LyricsTabProps
 
   const openPicker = (sectionId: string, lineId: string, slotIndex: number, anchorId?: string, textPos?: number) => {
     if (Date.now() - justDraggedAtRef.current < 350) return;
-    // Docked layouts edit an existing chord in the side-panel menu, not the picker.
-    if (dockedPanelW > 0 && anchorId) {
+    // Tablet and up edit an existing chord in the chord menu, not the picker.
+    if (!isMobile && anchorId) {
       setPicker(null);
       setActiveChordId(anchorId);
       useUIStore.getState().setActiveSectionId(sectionId);

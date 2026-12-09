@@ -4,7 +4,7 @@ import { useDefaultsStore } from "@/store/defaults";
 import { useSongStore, getSectionDisplayName, getPatternChordsViaSSOT, withHistoryGroup, minLockBeats as minLockBeatsForPattern, type PatternBlock as PatternBlockType, type SectionType } from "@/store/song";
 import { usePlaybackStore } from "@/store/playback";
 import { ChordPickerSheet } from "@/components/chord/ChordPickerSheet";
-import { docksSidePanel, useDockedPanelWidth } from "@/hooks/use-side-panel";
+import { editsInChordMenu } from "@/hooks/use-side-panel";
 import { FocusedChordEditor } from "@/components/lyrics/FocusedChordEditor";
 import { useChordQuality } from "@/components/chord/ChordQualityRoller";
 import { LayerFillMenu, SoundLayers } from "./SoundLayers";
@@ -651,13 +651,13 @@ function PatternBlock({
                                   e.stopPropagation();
                                   if (longPressTimerRef.current) { clearTimeout(longPressTimerRef.current); longPressTimerRef.current = null; }
                                   // Docked, the first click already opened the edit panel (and shifted the block).
-                                  if (docksSidePanel()) return;
+                                  if (editsInChordMenu()) return;
                                   onSetActiveChordId(null);
                                   onEditChordOpen(pattern.id, c.id);
                                 }}
                                 onClick={(e) => {
                                   if (Date.now() - justDraggedAtRef.current < 350) return;
-                                  if (e.detail > 1 && docksSidePanel()) { e.stopPropagation(); return; }
+                                  if (e.detail > 1 && editsInChordMenu()) { e.stopPropagation(); return; }
                                   if (longPressDidFireRef.current) { longPressDidFireRef.current = false; return; }
                                   e.stopPropagation();
                                   if (pasteMode) {
@@ -1803,7 +1803,6 @@ export function ProgressionsTab({ onSwitchTab: _onSwitchTab, showOnboarding = tr
 
   const isMobile = useIsMobile();
   const isDesktop = useIsDesktop();
-  const dockedPanelW = useDockedPanelWidth();
   const { enabled: onboardingEnabled, progressionsStep, setProgressionsStep, featureStep, setFeatureStep, featureDone, showNewSongPrompt, dismissNewSongPrompt, disable: disableOnboarding, dismissedKey, dismissCoachMark } = useOnboardingStore();
 
   // After the last progression content step, hand off to the shared feature tour
@@ -1902,18 +1901,10 @@ export function ProgressionsTab({ onSwitchTab: _onSwitchTab, showOnboarding = tr
   const openChordEditor = (patternId: string, chordId: string) => {
     const pat = progression.find((p) => p.id === patternId);
     if (!pat) return;
-    if (dockedPanelW > 0) {
+    if (!isMobile) {
       setPicker(null);
       setActiveChordId(chordId);
       useUIStore.getState().setChordToolbarOpen(true);
-      return;
-    }
-    if (!isMobile) {
-      // Tablet: use ChordPickerSheet to replace the chord family in place,
-      // matching the picker UX used by empty slots.
-      const idx = pat.chords.findIndex((c) => c.id === chordId);
-      const atBeat = idx >= 0 ? idx : 0;
-      setPicker({ patternId, atBeat, replaceChordId: chordId });
       return;
     }
     setPatternAddSlot(null);
@@ -2042,7 +2033,7 @@ export function ProgressionsTab({ onSwitchTab: _onSwitchTab, showOnboarding = tr
     }));
 
   const openPicker = (patternId: string, atBeat: number, replaceChordId?: string) => {
-    if (replaceChordId && dockedPanelW > 0) {
+    if (replaceChordId && !isMobile) {
       openChordEditor(patternId, replaceChordId);
       return;
     }

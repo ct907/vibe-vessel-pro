@@ -4,6 +4,7 @@ import { playChord } from "@/lib/music/audio";
 import { computeEffectiveOffsets } from "@/lib/music/keyChange";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { QUALITY_PRETTY, nashvilleLadder, pcToName, rootToPc, transposeChord, transposeKey, type ChordSymbol, type Mode, type Quality } from "@/lib/music/chords";
+import { getChordColorClasses } from "@/lib/music/chordColor";
 import { cn } from "@/lib/utils";
 
 type ChordType = "maj" | "min" | "dim" | "aug" | "sus2" | "sus4" | "5";
@@ -41,7 +42,7 @@ function split(q: Quality): { type: ChordType; ext: string } {
 const DEGREE = ["1", "1.5", "2", "2.5", "3", "4", "4.5", "5", "5.5", "6", "6.5", "7"];
 const ROW = 28;
 
-interface Item { value: string; label: string; sub?: string; tag?: string }
+interface Item { value: string; label: string; sub?: string; tag?: string; style?: React.CSSProperties }
 
 /**
  * One rolodex column: the value with its neighbours above and below. Drag or
@@ -129,10 +130,10 @@ function Wheel({ label, items, value, onChange, disabled, wrap, grow = 1 }: {
               key={d}
               onClick={() => !disabled && d !== 0 && step(d)}
               className={cn(
-                "relative flex items-center justify-center gap-1 pr-5 font-mono-chord",
+                "relative mx-1 flex items-center justify-center gap-1 rounded-md pr-5 font-mono-chord",
                 d === 0 ? "text-sm font-semibold text-foreground" : "text-xs text-muted-foreground/70",
               )}
-              style={{ height: ROW }}
+              style={{ height: ROW - 2, marginTop: 1, marginBottom: 1, ...item?.style }}
             >
               {item ? (
                 <>
@@ -177,7 +178,8 @@ export function ChordQualityRoller({ chord, keyRoot, keyMode = "maj", disabled, 
   const roots: Item[] = Array.from({ length: 12 }, (_, i) => {
     const pc = (keyPc + i) % 12;
     const q = diatonic.get(pc);
-    return { value: String(pc), label: pcToName(pc, flat), sub: DEGREE[i], tag: q === "maj" ? "maj" : q === "min" ? "min" : q === "dim" ? "dim" : undefined };
+    const name = pcToName(pc, flat);
+    return { value: String(pc), label: name, style: q ? getChordColorClasses({ root: name, quality: q, display: name }).style : undefined, sub: DEGREE[i], tag: q === "maj" ? "maj" : q === "min" ? "min" : q === "dim" ? "dim" : undefined };
   });
   const { type, ext } = split(chord?.quality ?? "maj");
   const rootPc = chord ? rootToPc(chord.root) : keyPc;
