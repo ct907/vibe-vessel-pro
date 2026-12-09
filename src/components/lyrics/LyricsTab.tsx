@@ -81,6 +81,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ConfirmDeleteDialog } from "@/components/common/ConfirmDeleteDialog";
+import { LayerStripe } from "@/components/progressions/SoundLayers";
 import { SpiceSheet } from "@/components/progressions/SpiceSheet";
 import { SectionDragHandle } from "@/components/section/SectionDragHandle";
 import { SectionAudioStrip } from "@/components/section/SectionAudioStrip";
@@ -657,6 +658,7 @@ function LineRow({
 
       </div>
       )}
+      {lineBlock && <LayerStripe sectionId={sectionId} lineId={line.id} bars={Math.max(1, lineBlock.bars)} />}
 
       {/* LYRIC INPUT — hidden for instrumental sections (chord rows only). */}
       {section.type !== "instrumental" && (<>
