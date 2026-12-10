@@ -75,13 +75,13 @@ export function ArrangeMode({ onSwitchTab, showOnboarding }: Props) {
   return (
     <div className="flex flex-col gap-4 md:grid md:grid-cols-5 md:items-start md:gap-6">
       {view === "track" && (
-        <div className="md:col-span-3 md:col-start-1 min-w-0" ref={timelineRef}>
+        <div data-section-column className="md:col-span-3 md:col-start-1 min-w-0" ref={timelineRef}>
           {hasTakes && <div className="mb-4"><RecordingsStrip /></div>}
           <TrackTimeline />
         </div>
       )}
 
-      {view === "chords" && <div className="md:col-span-3 md:col-start-1 min-w-0">
+      {view === "chords" && <div data-section-column className="md:col-span-3 md:col-start-1 min-w-0">
         {showChords ? (
           <ProgressionsTab onSwitchTab={onSwitchTab} showOnboarding={showOnboarding} />
         ) : (
