@@ -32,7 +32,8 @@ export function SongTitleHeader({ activeTab, metaSlot }: Props) {
 
 
   return (
-    <div className="mx-auto w-full max-w-6xl pr-4 pt-4">
+    <div className="mx-auto w-full max-w-6xl pt-4 md:grid md:grid-cols-5 md:gap-6">
+    <div className="min-w-0 pr-4 md:col-span-3 md:pr-0">
       <div className="flex items-start gap-2 relative">
         <textarea
           ref={taRef}
@@ -58,6 +59,7 @@ export function SongTitleHeader({ activeTab, metaSlot }: Props) {
           {metaSlot}
         </div>
       </div>
+    </div>
     </div>
   );
 }
