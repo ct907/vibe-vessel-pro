@@ -44,6 +44,15 @@ export function SongAttributesMenu({ activeTab }: { activeTab: "lyrics" | "chord
   const tapTimesRef = useRef<number[]>([]);
   const tapResetRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const attrBtnRef = useRef<HTMLDivElement>(null);
+  const [panelBox, setPanelBox] = useState<{ width: number; offset: number } | null>(null);
+  const handleOpenChange = (o: boolean) => {
+    if (o) {
+      const col = document.querySelector("[data-section-column]")?.getBoundingClientRect();
+      const trig = attrBtnRef.current?.getBoundingClientRect();
+      setPanelBox(col && trig ? { width: col.width, offset: col.left - trig.left } : null);
+    }
+    setOpen(o);
+  };
 
   const handleConfirm = () => {
     setOpen(false);
@@ -97,7 +106,7 @@ export function SongAttributesMenu({ activeTab }: { activeTab: "lyrics" | "chord
   return (
     <>
     <div className="relative flex w-full min-w-0 justify-start" ref={attrBtnRef}>
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -109,7 +118,12 @@ export function SongAttributesMenu({ activeTab }: { activeTab: "lyrics" | "chord
           <ChevronDown className="h-3 w-3 opacity-70" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-[min(80vw,1200px)] max-w-none">
+      <PopoverContent
+        align="start"
+        alignOffset={panelBox?.offset ?? 0}
+        className="max-w-none"
+        style={{ width: panelBox?.width ?? "min(calc(100vw - 2rem), 1200px)" }}
+      >
         <div className="text-sm font-semibold mb-1 px-1">Song settings</div>
         <div className="h-px bg-border mb-2" />
         <div className="p-2 flex flex-col gap-3 md:grid md:grid-cols-2 md:gap-x-10 md:gap-y-4 md:items-start">

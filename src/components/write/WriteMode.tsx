@@ -79,7 +79,7 @@ export function WriteMode({ onSwitchTab, showOnboarding }: Props) {
 
   return (
     <div className="flex flex-col gap-4 md:grid md:grid-cols-5 md:items-start md:gap-6">
-      <div className="md:col-span-3 md:col-start-1 min-w-0">
+      <div data-section-column className="md:col-span-3 md:col-start-1 min-w-0">
         <LyricsTab onSwitchTab={onSwitchTab} showOnboarding={showOnboarding} />
       </div>
 
