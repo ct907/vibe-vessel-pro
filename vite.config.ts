@@ -9,7 +9,7 @@ export default defineConfig(({ mode }) => ({
   // serve from root.
   base: !process.env.VERCEL && mode === "production" ? "/vibe-vessel-pro/" : "/",
   server: {
-    host: "::",
+    host: "localhost",
     port: 8080,
     hmr: {
       overlay: false,
