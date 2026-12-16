@@ -39,9 +39,7 @@ test("home loads", async ({ page }) => {
 
 const screens: { name: string; open: (page: Page) => Promise<void> }[] = [
   { name: "Write", open: (p) => p.getByRole("button", { name: "Write", exact: true }).tap() },
-  { name: "Explore Chords", open: (p) => p.getByRole("button", { name: "Explore Chords", exact: true }).tap() },
   { name: "Record", open: (p) => p.locator("button", { hasText: /^Record$/ }).filter({ has: p.locator("svg") }).first().tap() },
-  { name: "Find Your Range", open: (p) => p.getByRole("button", { name: "Find Your Range", exact: true }).tap() },
 ];
 
 for (const screen of screens) {
@@ -49,7 +47,7 @@ for (const screen of screens) {
     const errors = watchErrors(page);
     await page.goto("./", { waitUntil: "networkidle" });
     await screen.open(page);
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(2500);
     await expectNoHorizontalOverflow(page);
     expect(errors.filter((e) => !e.includes("interactive-widget"))).toEqual([]);
   });

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, fireEvent, screen } from "@testing-library/react";
+import { render, fireEvent, screen, act } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import Landing from "@/pages/Landing";
 import { ThemeProvider } from "@/hooks/use-theme";
@@ -46,9 +46,24 @@ const firstLineChords = () => {
 
 describe("Jam from the homepage", () => {
   beforeEach(() => {
+    vi.useFakeTimers();
     vi.mocked(commitCurrentSongToRecents).mockClear();
     useSongStore.getState().resetSong();
-    useUIStore.setState({ mode: "arrange" });
+    useUIStore.setState({ mode: "write", arrangeView: "track" });
+  });
+
+  const finishReveal = () => act(() => { vi.advanceTimersByTime(2000); });
+
+  it("shows only Write, Jam and Record, and Write fades out for 2s before opening the editor", () => {
+    renderHome();
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Write", "Jam", "Record"]);
+    press("Write");
+    expect(screen.queryByText("the editor")).toBeNull();
+    act(() => { vi.advanceTimersByTime(1999); });
+    expect(screen.queryByText("the editor")).toBeNull();
+    finishReveal();
+    expect(screen.getByText("the editor")).toBeInTheDocument();
+    expect(useUIStore.getState().mode).toBe("write");
   });
 
   it("opens the Jam canvas from the Jam button and closes back to the homepage", () => {
@@ -70,6 +85,8 @@ describe("Jam from the homepage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Jam" }));
     press(/^1, /); press(/^5, /); press(/^6, /); press(/^4, /);
     press(/^Add 4 chords to a new song/);
+    expect(screen.queryByText("the editor")).toBeNull();
+    finishReveal();
 
     expect(commitCurrentSongToRecents).toHaveBeenCalledTimes(1);
     expect(screen.getByText("the editor")).toBeInTheDocument();
@@ -79,7 +96,8 @@ describe("Jam from the homepage", () => {
     expect(useSongStore.getState().meta.title).not.toBe("Old song");
     expect(meta.keyRoot).toBe("C");
     expect(firstLineChords()).toEqual(["C", "G", "Am", "F"]);
-    expect(useUIStore.getState().mode).toBe("write");
+    expect(useUIStore.getState().mode).toBe("arrange");
+    expect(useUIStore.getState().arrangeView).toBe("chords");
   });
 
   it("a key change at the start becomes the new song's key", () => {
@@ -89,6 +107,7 @@ describe("Jam from the homepage", () => {
     press("Key of D");
     press(/^1, /); press(/^4, /); press(/^5, /);
     press(/^Add 3 chords/);
+    finishReveal();
 
     expect(useSongStore.getState().meta.keyRoot).toBe("D");
     expect(firstLineChords()).toEqual(["D", "G", "A"]);
@@ -102,6 +121,7 @@ describe("Jam from the homepage", () => {
     press("Key of G");
     press(/^1, /); press(/^5, /);
     press(/^Add 4 chords/);
+    finishReveal();
 
     expect(useSongStore.getState().meta.keyRoot).toBe("C");
     expect(firstLineChords()).toEqual(["C", "G", "G", "D"]);
