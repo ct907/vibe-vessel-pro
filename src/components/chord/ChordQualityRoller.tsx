@@ -193,9 +193,10 @@ export function ChordQualityRoller({ chord, keyRoot, keyMode = "maj", disabled, 
 
   return (
     <div className={cn("flex items-end gap-2", className)} role="group" aria-label="Chord quality">
-      <Wheel label="Root" grow={1.6} items={roots} value={String(rootPc)} wrap disabled={off} onChange={(v) => emit(Number(v), chord!.quality)} />
+      <Wheel label="Root" grow={1.5} items={roots} value={String(rootPc)} wrap disabled={off} onChange={(v) => emit(Number(v), chord!.quality)} />
       <Wheel
         label="Type"
+        grow={1.15}
         items={TYPES}
         value={type}
         disabled={off}
@@ -206,6 +207,7 @@ export function ChordQualityRoller({ chord, keyRoot, keyMode = "maj", disabled, 
       />
       <Wheel
         label="Ext"
+        grow={0.85}
         items={EXTS[type].map(([e]) => ({ value: e, label: e }))}
         value={ext}
         disabled={off}

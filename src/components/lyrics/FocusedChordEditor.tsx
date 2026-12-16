@@ -536,19 +536,19 @@ export function FocusedChordEditor(props: Props) {
     <div
       ref={props.headerRef}
       className="sticky top-0 z-10 flex items-center gap-2 px-3 py-2 shrink-0"
-      style={{ background: "var(--paper-shade)" }}
+      style={{ background: "var(--cocoa-deep)" }}
     >
       <div className="min-w-0">
         <p
           className="truncate"
-          style={{ fontFamily: "var(--font-ui,'Nunito',sans-serif)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--ink-soft)" }}
+          style={{ fontFamily: "var(--font-ui,'Nunito',sans-serif)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em", color: "color-mix(in oklch, var(--cocoa-foreground) 70%, transparent)" }}
         >
           {headerEyebrow}
         </p>
         <h2
           id={titleId}
           className="truncate"
-          style={{ fontFamily: "var(--font-display,'Zain',serif)", fontWeight: 600, fontSize: 20, color: "var(--ink)", lineHeight: 1.1 }}
+          style={{ fontFamily: "var(--font-display,'Zain',serif)", fontWeight: 600, fontSize: 20, color: "var(--cocoa-foreground)", lineHeight: 1.1 }}
         >
           {title}
         </h2>
@@ -685,14 +685,16 @@ export function FocusedChordEditor(props: Props) {
       )}
 
       {isAdding && (
-        <div className="px-3 pb-2 shrink-0 flex flex-col gap-2" onMouseDown={(e) => e.preventDefault()}>
-          <ChordQualityRoller chord={draft} keyRoot={effective.root} keyMode={effective.mode} onChange={handleRoll} />
+        <div className="px-3 pb-2 shrink-0 flex items-end gap-2" onMouseDown={(e) => e.preventDefault()}>
+          <ChordQualityRoller className="min-w-0 flex-1 gap-1.5" chord={draft} keyRoot={effective.root} keyMode={effective.mode} onChange={handleRoll} />
           <button
             type="button"
             onClick={handleConfirm}
-            className="btn-sculpt-amber h-9 rounded-lg text-sm font-semibold"
+            aria-label={`Add ${draft.display}`}
+            className="btn-sculpt-amber flex h-[84px] w-14 shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg text-sm font-semibold"
           >
-            Add <span className="font-mono-chord">{draft.display}</span>
+            <span>Add</span>
+            <span className="font-mono-chord max-w-full truncate px-1 text-xs">{draft.display}</span>
           </button>
         </div>
       )}
@@ -760,7 +762,7 @@ export function FocusedChordEditor(props: Props) {
       </div>
 
       {isAdding && (
-        <div className="px-3 py-2 shrink-0" style={{ background: "var(--cocoa-deep)" }}>
+        <div className="px-3 py-2 shrink-0">
           <button
             type="button"
             onClick={() => setView("browse")}

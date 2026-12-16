@@ -360,18 +360,19 @@ export function JamCanvas({ sectionId, targetLabel, onCommit, onClose, headerRef
         paddingBottom: "env(safe-area-inset-bottom, 0px)",
       }}
     >
-      <div ref={headerRef} className="flex items-center gap-2 w-full max-w-md mx-auto px-3 py-2 shrink-0">
+      <div className="shrink-0" style={{ background: "var(--cocoa-deep)" }}>
+      <div ref={headerRef} className="flex items-center gap-2 w-full max-w-md mx-auto px-3 py-2">
         <div className="min-w-0">
           <p
             className="truncate"
-            style={{ fontFamily: "var(--font-ui,'Nunito',sans-serif)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--ink-soft)" }}
+            style={{ fontFamily: "var(--font-ui,'Nunito',sans-serif)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em", color: "color-mix(in oklch, var(--cocoa-foreground) 70%, transparent)" }}
           >
             {targetLabel} · {baseRoot} {MODE_LABEL[keyMode]}
           </p>
           <h2
             id={titleId}
             className="truncate"
-            style={{ fontFamily: "var(--font-display,'Zain',serif)", fontWeight: 600, fontSize: 20, color: "var(--ink)", lineHeight: 1.1 }}
+            style={{ fontFamily: "var(--font-display,'Zain',serif)", fontWeight: 600, fontSize: 20, color: "var(--cocoa-foreground)", lineHeight: 1.1 }}
           >
             {sectionId ? "Add Chords" : "Jam"}
           </h2>
@@ -386,8 +387,9 @@ export function JamCanvas({ sectionId, targetLabel, onCommit, onClose, headerRef
           Close
         </button>
       </div>
+      </div>
 
-      <div className="flex-1 min-h-0 flex flex-col w-full max-w-md mx-auto px-3 pb-3 gap-3">
+      <div className="flex-1 min-h-0 flex flex-col w-full max-w-md mx-auto px-3 pt-3 pb-3 gap-3">
         <div className="lcd-bezel flex flex-1 min-h-[150px]">
           <div className="lcd-glass flex flex-1 min-h-0 flex-col">
             <div className="lcd-band flex shrink-0 items-center justify-between px-3 py-1 text-[11px] uppercase tracking-widest">
