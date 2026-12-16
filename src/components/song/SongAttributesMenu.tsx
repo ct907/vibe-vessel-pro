@@ -1,5 +1,7 @@
 import { TimeSigPicker } from "@/components/song/TimeSigPicker";
 import { useEffect, useRef, useState } from "react";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { useIsMobile } from "@/hooks/use-mobile";
 import {
   Popover,
   PopoverContent,
@@ -40,6 +42,7 @@ export function SongAttributesMenu({ activeTab }: { activeTab: "lyrics" | "chord
   const [bpmDraft, setBpmDraft] = useState(String(meta.bpm));
   const [transposeOffset, setTransposeOffset] = useState(0);
   const [open, setOpen] = useState(false);
+  const isMobile = useIsMobile();
   const [tapBpm, setTapBpm] = useState<number | null>(null);
   const tapTimesRef = useRef<number[]>([]);
   const tapResetRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -103,29 +106,8 @@ export function SongAttributesMenu({ activeTab }: { activeTab: "lyrics" | "chord
 
   const modeLabel = meta.keyMode === "maj" ? "Major" : "Minor";
 
-  return (
+  const settingsBody = (
     <>
-    <div className="relative flex w-full min-w-0 justify-start" ref={attrBtnRef}>
-    <Popover open={open} onOpenChange={handleOpenChange}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          className="flex w-full min-w-0 items-center justify-start gap-1 type-label font-normal text-[var(--ink-soft)] hover:text-[var(--ink)] transition-colors rounded-full px-3 py-0.5"
-          style={{ background: "var(--paper-shade)" }}
-          aria-label="Song attributes and settings"
-        >
-          <span className="truncate">{meta.keyRoot} {modeLabel} | {meta.beatsPerBar}/{meta.beatUnit} | {meta.bpm} bpm</span>
-          <ChevronDown className="h-3 w-3 opacity-70" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        alignOffset={panelBox?.offset ?? 0}
-        className="max-w-none"
-        style={{ width: panelBox?.width ?? "min(calc(100vw - 2rem), 1200px)" }}
-      >
-        <div className="text-sm font-semibold mb-1 px-1">Song settings</div>
-        <div className="h-px bg-border mb-2" />
         <div className="p-2 flex flex-col gap-3 md:grid md:grid-cols-2 md:gap-x-10 md:gap-y-4 md:items-start">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs uppercase tracking-wide text-muted-foreground">Key<span className="block normal-case tracking-normal text-[11px]">Moves all chords</span></span>
@@ -269,7 +251,34 @@ export function SongAttributesMenu({ activeTab }: { activeTab: "lyrics" | "chord
               {allCollapsed ? "Expand all sections" : "Collapse all sections"}
             </Button>
           </div>
+    </>
+  );
 
+  return (
+    <>
+    <div className="relative flex w-full min-w-0 justify-start" ref={attrBtnRef}>
+    <Popover open={open} onOpenChange={handleOpenChange}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="flex w-full min-w-0 items-center justify-start gap-1 type-label font-normal text-[var(--ink-soft)] hover:text-[var(--ink)] transition-colors rounded-full px-3 py-0.5"
+          style={{ background: "var(--paper-shade)" }}
+          aria-label="Song attributes and settings"
+        >
+          <span className="truncate">{meta.keyRoot} {modeLabel} | {meta.beatsPerBar}/{meta.beatUnit} | {meta.bpm} bpm</span>
+          <ChevronDown className="h-3 w-3 opacity-70" />
+        </button>
+      </PopoverTrigger>
+      {!isMobile && (
+      <PopoverContent
+        align="start"
+        alignOffset={panelBox?.offset ?? 0}
+        className="max-w-none"
+        style={{ width: panelBox?.width ?? "min(calc(100vw - 2rem), 1200px)" }}
+      >
+        <div className="text-sm font-semibold mb-1 px-1">Song settings</div>
+        <div className="h-px bg-border mb-2" />
+        {settingsBody}
           <div className="pt-2 border-t border-border">
             <button
               type="button"
@@ -280,7 +289,36 @@ export function SongAttributesMenu({ activeTab }: { activeTab: "lyrics" | "chord
             </button>
           </div>
       </PopoverContent>
+      )}
     </Popover>
+    <DialogPrimitive.Root open={open && isMobile} onOpenChange={handleOpenChange}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Content
+          aria-describedby={undefined}
+          className="fixed inset-0 z-50 flex flex-col bg-paper text-foreground outline-none"
+        >
+          <div
+            className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 pb-3"
+            style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 0.75rem)" }}
+          >
+            <DialogPrimitive.Title className="text-lg font-semibold">Song settings</DialogPrimitive.Title>
+            <button
+              type="button"
+              className="btn-sculpt-amber h-10 rounded-lg px-6 text-sm font-semibold"
+              onClick={handleConfirm}
+            >
+              Done
+            </button>
+          </div>
+          <div
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-2 pt-2"
+            style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 1rem)" }}
+          >
+            {settingsBody}
+          </div>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
 
     {onboarding.enabled && onboarding.globalPhase === 1 && onboarding.dismissedKey !== "phase-1" && !open && (
       <AnchoredCoachMark
