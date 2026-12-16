@@ -847,7 +847,7 @@ function PatternBlock({
       )}
 
       {(focused || !!activeChordInThisBlock) && (
-        <div data-chord-keep className="mt-2 flex items-center gap-2">
+        <div data-chord-keep className="mt-2 flex items-center justify-end gap-2">
           {sortedChords.length >= 2 && (
             <button
               ref={spiceButtonRef}

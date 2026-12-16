@@ -14,7 +14,7 @@ import {
 import { useUIStore } from "@/store/ui";
 import { useOnboardingStore } from "@/store/onboarding";
 import { toast } from "sonner";
-import { ChevronRight, Volume2 } from "lucide-react";
+import { ArrowRight, ChevronRight, Volume2 } from "lucide-react";
 import { PresetList } from "@/components/progressions/PresetList";
 import { SlashBassPicker } from "@/components/chord/ChordPickerSheet";
 import { stepStop } from "@/lib/lyric-anchor";
@@ -693,7 +693,7 @@ export function FocusedChordEditor(props: Props) {
             aria-label={`Add ${draft.display}`}
             className="btn-sculpt-amber flex h-[84px] w-14 shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg text-sm font-semibold"
           >
-            <span>Add</span>
+            <span className="inline-flex items-center gap-0.5">Add<ArrowRight className="h-3.5 w-3.5" aria-hidden /></span>
             <span className="font-mono-chord max-w-full truncate px-1 text-xs">{draft.display}</span>
           </button>
         </div>
