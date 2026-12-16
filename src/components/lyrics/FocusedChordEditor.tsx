@@ -14,7 +14,7 @@ import {
 import { useUIStore } from "@/store/ui";
 import { useOnboardingStore } from "@/store/onboarding";
 import { toast } from "sonner";
-import { ArrowLeftRight, ChevronRight, Plus } from "lucide-react";
+import { ChevronRight, Volume2 } from "lucide-react";
 import { PresetList } from "@/components/progressions/PresetList";
 import { SlashBassPicker } from "@/components/chord/ChordPickerSheet";
 import { stepStop } from "@/lib/lyric-anchor";
@@ -597,11 +597,8 @@ export function FocusedChordEditor(props: Props) {
               >
                 <button
                   type="button"
-                  aria-label={`Preview ${s.symbol.display}`}
-                  onClick={() => {
-                    setPreviewed(s.symbol.display);
-                    void playChord(s.symbol, undefined, octave);
-                  }}
+                  aria-label={`${isAdding ? "Add" : "Replace with"} ${s.symbol.display}`}
+                  onClick={() => handlePick(s.symbol)}
                   className="min-w-0 py-2 pl-3 pr-2 text-left bg-transparent border-0"
                 >
                   <span className="block font-mono-chord text-sm font-semibold leading-tight">{s.symbol.display}</span>
@@ -609,11 +606,14 @@ export function FocusedChordEditor(props: Props) {
                 </button>
                 <button
                   type="button"
-                  aria-label={`${isAdding ? "Add" : "Replace with"} ${s.symbol.display}`}
-                  onClick={() => handlePick(s.symbol)}
+                  aria-label={`Preview ${s.symbol.display}`}
+                  onClick={() => {
+                    setPreviewed(s.symbol.display);
+                    void playChord(s.symbol, undefined, octave);
+                  }}
                   className="flex items-center px-2 bg-transparent border-0"
                 >
-                  {isAdding ? <Plus className="h-5 w-5 opacity-70" aria-hidden /> : <ArrowLeftRight className="h-4 w-4 opacity-70" aria-hidden />}
+                  <Volume2 className="h-5 w-5 opacity-70" aria-hidden />
                 </button>
               </div>
             );
