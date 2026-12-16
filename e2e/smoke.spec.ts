@@ -55,10 +55,10 @@ for (const screen of screens) {
   });
 }
 
-test("Jam: Done is on screen", async ({ page }) => {
+test("Jam: Close is on screen", async ({ page }) => {
   await page.goto("./", { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Jam", exact: true }).tap();
-  await expectInViewport(page, "Done");
+  await expectInViewport(page, "Close");
 });
 
 test("Song settings: Done is on screen, every control can be scrolled to, Done closes it", async ({ page }) => {
@@ -76,4 +76,32 @@ test("Song settings: Done is on screen, every control can be scrolled to, Done c
 
   await page.getByRole("button", { name: "Done", exact: true }).tap();
   await expect(page.getByText("Song settings")).toBeHidden();
+});
+
+test("Add Chords rolodex: the chord follows the wheels, Add keeps it, Close drops an unconfirmed one", async ({ page }) => {
+  await page.goto("./", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Write", exact: true }).tap();
+  await page.locator("[data-chord-row]").first().tap();
+  const row = page.locator("[data-chord-row]").first();
+  const root = page.getByRole("spinbutton", { name: "Root" });
+  const ext = page.getByRole("spinbutton", { name: "Ext" });
+
+  await expect(row).not.toContainText("C#");
+  await root.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(row).toContainText("C#");
+  await ext.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(row).toContainText("C#6");
+  await expectInViewport(page, "Close");
+
+  await page.getByRole("button", { name: /^Add C#6$/ }).tap();
+  await root.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(row).toContainText("D6");
+  await expect(row).toContainText("C#6");
+
+  await page.getByRole("button", { name: "Close", exact: true }).tap();
+  await expect(row).toContainText("C#6");
+  await expect(row).not.toContainText("D6");
 });

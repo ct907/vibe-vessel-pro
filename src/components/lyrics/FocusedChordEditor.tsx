@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { CSSProperties, RefObject } from "react";
-import { ChordSymbol, suggestChords, nashvilleLadder, parseChord, parseNashvilleInput, transposeChord } from "@/lib/music/chords";
+import { ChordSymbol, QUALITY_PRETTY, suggestChords, nashvilleLadder, parseChord, parseNashvilleInput, transposeChord } from "@/lib/music/chords";
 import { effectiveKeyAt } from "@/lib/music/keyChange";
 import { getChordColorClasses } from "@/lib/music/chordColor";
 import { playChord } from "@/lib/music/audio";
@@ -19,6 +19,7 @@ import { PresetList } from "@/components/progressions/PresetList";
 import { SlashBassPicker } from "@/components/chord/ChordPickerSheet";
 import { stepStop } from "@/lib/lyric-anchor";
 import { ChordInputTabs } from "@/components/chord/ChordInputTabs";
+import { ChordQualityRoller } from "@/components/chord/ChordQualityRoller";
 
 interface LyricsModeProps {
   mode?: "lyrics";
@@ -135,6 +136,8 @@ export function FocusedChordEditor(props: Props) {
   const [progAddCursor, setProgAddCursor] = useState(
     isProgressionAdd ? (props as ProgressionAddModeProps).atBeat : 0,
   );
+  const closeRef = useRef<() => void>(() => {});
+  const liveRef = useRef<{ id: string; slot: number; prevTextPos?: number } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -158,11 +161,11 @@ export function FocusedChordEditor(props: Props) {
       if (e.key !== "Escape") return;
       e.preventDefault();
       if (view === "browse") setView("type");
-      else props.onClose();
+      else closeRef.current();
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [props.onClose, view]);
+  }, [view]);
 
   // The sheet is non-modal, so taps on other slots/chords change the target
   // props while it stays mounted — re-seed whenever the target changes.
@@ -173,6 +176,7 @@ export function FocusedChordEditor(props: Props) {
     : `lyrics:${lyricsLineId}:${lyricsInitialSlot}:${lyricsInitialAnchorId ?? ""}`;
 
   useEffect(() => {
+    liveRef.current = null;
     if (isProgressionAdd) {
       setProgAddCursor(props.atBeat);
       setQuery("");
@@ -311,6 +315,65 @@ export function FocusedChordEditor(props: Props) {
           : suggestChords(query),
     [query, nashvilleChords, showInKey, effective.root, effective.mode, editedDisplay],
   );
+
+  const [draft, setDraft] = useState<ChordSymbol>(() => {
+    const quality = effective.mode === "min" ? "min" : "maj";
+    return { root: effective.root, quality, display: effective.root + QUALITY_PRETTY[quality] };
+  });
+
+  // The rolodex writes its chord into the song on the first turn, then keeps
+  // rewriting that same chord, so the lyric row / block follows the wheels.
+  const placeDraft = (c: ChordSymbol) => {
+    const stored = { ...toStorage(c), octave };
+    if (isProgressionAdd) {
+      const had = new Set(progPattern?.chords.map((x) => x.id));
+      addChordToPatternSlot(props.patternId, stored, progAddCursor, 4);
+      const added = useSongStore.getState().progression.find((p) => p.id === props.patternId)?.chords.find((x) => !had.has(x.id));
+      if (added) liveRef.current = { id: added.id, slot: progAddCursor };
+      return;
+    }
+    const prevTextPos = textPosRef.current;
+    const placed = placeAtText(stored, slot);
+    if (placed) liveRef.current = { id: placed.id, slot: placed.slotIndex ?? slot, prevTextPos };
+  };
+
+  const handleRoll = (c: ChordSymbol) => {
+    setDraft(c);
+    void playChord(c, 0.7, octave);
+    const live = liveRef.current;
+    if (live) useSongStore.getState().setChordSymbol(live.id, { ...toStorage(c), octave });
+    else placeDraft(c);
+  };
+
+  const handleConfirm = () => {
+    if (!liveRef.current) placeDraft(draft);
+    const live = liveRef.current;
+    if (!live) return;
+    liveRef.current = null;
+    if (isProgressionAdd) {
+      setProgAddCursor((c) => c + 1);
+      const { enabled: ob, progressionsStep, setProgressionsStep } = useOnboardingStore.getState();
+      if (ob && progressionsStep === 2) setProgressionsStep(3);
+    } else {
+      if (live.slot >= CHORD_ROW_SLOTS - 1) toast("Chord row is full — close the editor to auto-fit chords across multiple lines.");
+      setSlot(Math.min(CHORD_ROW_SLOTS - 1, live.slot + chordSlotWidth(draft.display) + 1));
+    }
+  };
+
+  // Closing without confirming drops the chord the rolodex was still auditioning.
+  const handleClose = () => {
+    const live = liveRef.current;
+    if (live) {
+      if (isProgressionAdd) useSongStore.getState().removePatternChord(props.patternId, live.id);
+      else {
+        useSongStore.getState().removeChordAnchor(props.sectionId, lyricsLineId, live.id);
+        textPosRef.current = live.prevTextPos;
+      }
+      liveRef.current = null;
+    }
+    props.onClose();
+  };
+  closeRef.current = handleClose;
 
   const handlePickNashville = (chords: ChordSymbol[]) => {
     if (isProgressionAdd) {
@@ -472,10 +535,10 @@ export function FocusedChordEditor(props: Props) {
   const renderHeader = (title: string) => (
     <div
       ref={props.headerRef}
-      className="flex items-center gap-2 px-3 py-2 shrink-0"
+      className="sticky top-0 z-10 flex items-center gap-2 px-3 py-2 shrink-0"
       style={{ background: "var(--paper-shade)" }}
     >
-      <div className="flex-1 min-w-0">
+      <div className="min-w-0">
         <p
           className="truncate"
           style={{ fontFamily: "var(--font-ui,'Nunito',sans-serif)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--ink-soft)" }}
@@ -493,10 +556,10 @@ export function FocusedChordEditor(props: Props) {
       {isAdding && view === "type" && <ChordInputTabs />}
       <button
         type="button"
-        onClick={props.onClose}
-        className="btn-sculpt-amber inline-flex items-center justify-center rounded-lg h-8 px-4 text-sm font-semibold shrink-0"
+        onClick={handleClose}
+        className="btn-sculpt-amber ml-auto inline-flex items-center justify-center rounded-lg h-8 px-4 text-sm font-semibold shrink-0"
       >
-        Done
+        Close
       </button>
     </div>
   );
@@ -543,7 +606,7 @@ export function FocusedChordEditor(props: Props) {
       ref={sheetRef}
       role="dialog"
       aria-labelledby={titleId}
-      className="fixed inset-x-0 z-50 flex flex-col overflow-hidden rounded-t-xl"
+      className="fixed inset-x-0 z-50 flex flex-col overflow-y-auto rounded-t-xl"
       style={{
         bottom: kbOffset,
         maxHeight: "60dvh",
@@ -618,6 +681,19 @@ export function FocusedChordEditor(props: Props) {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {isAdding && (
+        <div className="px-3 pb-2 shrink-0 flex flex-col gap-2" onMouseDown={(e) => e.preventDefault()}>
+          <ChordQualityRoller chord={draft} keyRoot={effective.root} keyMode={effective.mode} onChange={handleRoll} />
+          <button
+            type="button"
+            onClick={handleConfirm}
+            className="btn-sculpt-amber h-9 rounded-lg text-sm font-semibold"
+          >
+            Add <span className="font-mono-chord">{draft.display}</span>
+          </button>
         </div>
       )}
 
