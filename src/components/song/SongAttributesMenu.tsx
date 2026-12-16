@@ -2,6 +2,7 @@ import { TimeSigPicker } from "@/components/song/TimeSigPicker";
 import { useEffect, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useVisualViewportBox } from "@/hooks/use-visual-viewport";
 import {
   Popover,
   PopoverContent,
@@ -43,6 +44,7 @@ export function SongAttributesMenu({ activeTab }: { activeTab: "lyrics" | "chord
   const [transposeOffset, setTransposeOffset] = useState(0);
   const [open, setOpen] = useState(false);
   const isMobile = useIsMobile();
+  const viewport = useVisualViewportBox();
   const [tapBpm, setTapBpm] = useState<number | null>(null);
   const tapTimesRef = useRef<number[]>([]);
   const tapResetRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -295,7 +297,8 @@ export function SongAttributesMenu({ activeTab }: { activeTab: "lyrics" | "chord
       <DialogPrimitive.Portal>
         <DialogPrimitive.Content
           aria-describedby={undefined}
-          className="fixed inset-0 z-50 flex flex-col bg-paper text-foreground outline-none"
+          className="fixed inset-x-0 z-50 flex flex-col bg-paper text-foreground outline-none"
+          style={{ top: viewport.top, height: viewport.height }}
         >
           <div
             className="flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 pb-3"
