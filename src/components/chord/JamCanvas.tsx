@@ -361,7 +361,7 @@ export function JamCanvas({ sectionId, targetLabel, onCommit, onClose, headerRef
       }}
     >
       <div ref={headerRef} className="flex items-center gap-2 w-full max-w-md mx-auto px-3 py-2 shrink-0">
-        <div className="flex-1 min-w-0">
+        <div className="min-w-0">
           <p
             className="truncate"
             style={{ fontFamily: "var(--font-ui,'Nunito',sans-serif)", fontWeight: 600, fontSize: 11, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--ink-soft)" }}
@@ -381,9 +381,9 @@ export function JamCanvas({ sectionId, targetLabel, onCommit, onClose, headerRef
           type="button"
           aria-label="Close"
           onClick={requestClose}
-          className="btn-sculpt-amber inline-flex items-center justify-center rounded-lg h-8 px-4 text-sm font-semibold shrink-0"
+          className="btn-sculpt-amber ml-auto inline-flex items-center justify-center rounded-lg h-8 px-4 text-sm font-semibold shrink-0"
         >
-          Done
+          Close
         </button>
       </div>
 
