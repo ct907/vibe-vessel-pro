@@ -144,6 +144,17 @@ function Wheel({ label, items, value, onChange, disabled, wrap, grow = 1 }: {
               ) : null}
             </div>
           ))}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0.5 rounded-lg"
+            style={{
+              top: ROW - 1,
+              height: ROW + 2,
+              background: "linear-gradient(to bottom, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.12) 45%, rgba(255,255,255,0.05) 55%, rgba(255,255,255,0.3) 100%)",
+              border: "1px solid rgba(255,255,255,0.75)",
+              boxShadow: "inset 0 1px 1px rgba(255,255,255,0.9), inset 0 -1px 1px rgba(0,0,0,0.1), 0 1px 3px rgba(0,0,0,0.18)",
+            }}
+          />
         </div>
         <Select value={value} onValueChange={onChange} disabled={disabled}>
           <SelectTrigger
