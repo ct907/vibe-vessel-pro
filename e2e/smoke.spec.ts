@@ -132,3 +132,54 @@ test("Add Chords: adding a chord keeps the nav hidden and the page where it was"
   expect(await page.evaluate(() => window.scrollY)).toBe(before);
   await expect(header).toHaveCSS("transform", /matrix.*-\d/);
 });
+
+test.describe("writing lyrics on a small screen", () => {
+  async function openWrite(page: Page) {
+    await page.goto("./", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Write", exact: true }).tap();
+    await page.evaluate(() => {
+      const pad = document.createElement("div");
+      pad.style.height = "2500px";
+      document.body.appendChild(pad);
+    });
+    await page.waitForTimeout(600);
+  }
+
+  test("opening Write leaves the nav showing", async ({ page }) => {
+    await openWrite(page);
+    await expect(page.locator("[data-app-header]")).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
+  });
+
+  test("focusing a lyric line scrolls it above the Record / Edit / Add bar", async ({ page }) => {
+    await openWrite(page);
+    await page.evaluate(() => {
+      const spacer = document.createElement("div");
+      spacer.style.height = "900px";
+      document.querySelector("main")!.prepend(spacer);
+      const bottom = document.querySelector("[data-line-id]")!.getBoundingClientRect().bottom;
+      window.scrollTo(0, window.scrollY + bottom - window.innerHeight + 10);
+    });
+    await page.waitForTimeout(300);
+    const input = page.locator("[data-lyric-input]").first();
+    await input.evaluate((el) => (el as HTMLElement).blur());
+    await input.focus();
+    await page.waitForTimeout(700);
+    const { rowBottom, barTop } = await page.evaluate(() => ({
+      rowBottom: document.querySelector("[data-line-id]")!.getBoundingClientRect().bottom,
+      barTop: document.querySelector("[data-edit-bar]")!.getBoundingClientRect().top,
+    }));
+    expect(rowBottom, "lyric line is hidden behind the bar").toBeLessThanOrEqual(barTop);
+  });
+
+  test("tapping a lyric line retracts the nav even when it needs no scrolling", async ({ page }) => {
+    await openWrite(page);
+    await page.evaluate(() => window.scrollTo(0, 600));
+    await page.waitForTimeout(300);
+    await page.evaluate(() => window.scrollTo(0, 150));
+    await page.waitForTimeout(300);
+    const header = page.locator("[data-app-header]");
+    await expect(header).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
+    await page.locator("[data-lyric-input]").first().tap();
+    await expect(header).toHaveCSS("transform", /matrix.*-\d/);
+  });
+});

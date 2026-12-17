@@ -411,18 +411,30 @@ export function TransportHeader({ isPlaying, setIsPlaying, tab, setTab, onTabSel
     const MIN_SCROLL_BEFORE_HIDE = 40;
     const getScrollY = () => window.visualViewport?.pageTop ?? window.scrollY;
     let lastY = getScrollY();
+    // Tapping a lyric line retracts the header to make room for writing (a tap
+    // only: not the programmatic focus when Write opens, nor a scroll gesture).
+    // The keyboard opening and Safari scrolling the field into view cause small
+    // upward scrolls that would bring it straight back, so ignore those briefly.
+    let keepHiddenUntil = 0;
+    const onClick = (e: MouseEvent) => {
+      if (!(e.target as HTMLElement | null)?.closest?.("[data-lyric-input]")) return;
+      keepHiddenUntil = performance.now() + 900;
+      setHeaderHiddenByScroll(true);
+    };
     const onScroll = () => {
       const y = getScrollY();
       const dy = y - lastY;
       if (Math.abs(dy) < SCROLL_DELTA_THRESHOLD) return;
       if (dy > 0 && y > MIN_SCROLL_BEFORE_HIDE) setHeaderHiddenByScroll(true);
-      else if (dy < 0) setHeaderHiddenByScroll(false);
+      else if (dy < 0 && performance.now() >= keepHiddenUntil) setHeaderHiddenByScroll(false);
       lastY = y;
     };
+    document.addEventListener("click", onClick, true);
     window.addEventListener("scroll", onScroll, { passive: true });
     window.visualViewport?.addEventListener("scroll", onScroll);
     window.visualViewport?.addEventListener("resize", onScroll);
     return () => {
+      document.removeEventListener("click", onClick, true);
       window.removeEventListener("scroll", onScroll);
       window.visualViewport?.removeEventListener("scroll", onScroll);
       window.visualViewport?.removeEventListener("resize", onScroll);
