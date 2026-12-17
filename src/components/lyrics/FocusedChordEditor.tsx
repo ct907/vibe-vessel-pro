@@ -136,6 +136,7 @@ export function FocusedChordEditor(props: Props) {
   const [progAddCursor, setProgAddCursor] = useState(
     isProgressionAdd ? (props as ProgressionAddModeProps).atBeat : 0,
   );
+  const scrolledSeedRef = useRef<string | null>(null);
   const closeRef = useRef<() => void>(() => {});
   const liveRef = useRef<{ id: string; slot: number; prevTextPos?: number } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -273,8 +274,13 @@ export function FocusedChordEditor(props: Props) {
     if (!el) return;
     const rect = el.getBoundingClientRect();
     const limit = window.innerHeight - obstruct - 12;
+    const retargeted = scrolledSeedRef.current !== seedKey;
+    scrolledSeedRef.current = seedKey;
+    // Scrolling up would bring the retracted nav back, so only do it for a new
+    // target, and only as far as the header that is actually showing.
+    const headerBottom = Math.max(0, document.querySelector("[data-app-header]")?.getBoundingClientRect().bottom ?? 0);
     if (rect.bottom > limit) window.scrollBy({ top: rect.bottom - limit, behavior: "smooth" });
-    else if (rect.top < 96) window.scrollBy({ top: rect.top - 96, behavior: "smooth" });
+    else if (retargeted && rect.top < headerBottom + 8) window.scrollBy({ top: rect.top - headerBottom - 8, behavior: "smooth" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seedKey, obstruct, view]);
 
