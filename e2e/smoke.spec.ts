@@ -103,3 +103,30 @@ test("Add Chords rolodex: the chord follows the wheels, Add keeps it, Close drop
   await expect(row).toContainText("C#6");
   await expect(row).not.toContainText("D6");
 });
+
+test("Add Chords: adding a chord keeps the nav hidden and the page where it was", async ({ page }) => {
+  await page.goto("./", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Write", exact: true }).tap();
+  await page.evaluate(() => {
+    const pad = document.createElement("div");
+    pad.style.height = "2500px";
+    document.body.appendChild(pad);
+  });
+  await page.locator("[data-chord-row]").first().tap();
+  await page.waitForTimeout(600);
+  await page.evaluate(() => {
+    const top = document.querySelector("[data-chord-row]")!.getBoundingClientRect().top;
+    window.scrollTo(0, window.scrollY + top - 50);
+  });
+  const header = page.locator("[data-app-header]");
+  await expect(header).toHaveCSS("transform", /matrix.*-\d/);
+  const before = await page.evaluate(() => window.scrollY);
+
+  await page.getByPlaceholder(/Type A Chord/).fill("G");
+  await page.waitForTimeout(500);
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(800);
+
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+  await expect(header).toHaveCSS("transform", /matrix.*-\d/);
+});
