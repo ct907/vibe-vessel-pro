@@ -103,6 +103,22 @@ import { AnchoredCoachMark } from "@/components/onboarding/OnboardingCoachMark";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useDefaultsStore } from "@/store/defaults";
 
+/** Scrolls a focused lyric line clear of the Record / Edit / Add bar and the keyboard. */
+function keepLyricClear(ta: HTMLTextAreaElement) {
+  const vv = window.visualViewport;
+  const run = () => {
+    if (document.activeElement !== ta) return;
+    const barTop = document.querySelector("[data-edit-bar]")?.getBoundingClientRect().top ?? Infinity;
+    const limit = Math.min(vv ? vv.offsetTop + vv.height : window.innerHeight, barTop) - 12;
+    const bottom = (ta.closest("[data-line-id]") ?? ta).getBoundingClientRect().bottom;
+    if (bottom > limit) window.scrollBy({ top: bottom - limit });
+  };
+  run();
+  // The keyboard and the bar settle after the focus event.
+  vv?.addEventListener("resize", run, { once: true });
+  setTimeout(run, 350);
+}
+
 
 const SECTION_TYPES: SectionType[] = ["verse", "chorus", "bridge", "intro", "outro", "pre-chorus", "instrumental", "custom"];
 
@@ -704,9 +720,10 @@ function LineRow({
           onPointerUp={cancelLongPress}
           onPointerCancel={cancelLongPress}
           onContextMenu={(e) => { if (suppressFocusRef.current || longPressRef.current) e.preventDefault(); }}
-          onClick={() => {
+          onClick={(e) => {
             if (suppressFocusRef.current) { suppressFocusRef.current = false; return; }
             if (selecting && isMobile) toggleLineSelected();
+            else if (isMobile) keepLyricClear(e.currentTarget);
           }}
           onFocus={(e) => {
             if (suppressFocusRef.current || (selecting && isMobile)) {
@@ -716,6 +733,7 @@ function LineRow({
             if (selecting && !movingLines) useUIStore.getState().setLineSel(null);
             noteLyricCaret(sectionId, line.id, e.currentTarget.selectionStart ?? 0);
             onTextFocus();
+            if (isMobile) keepLyricClear(e.currentTarget);
           }}
           onBlur={() => { setSlashMenu(null); onTextBlur(); }}
           onSelect={(e) => noteLyricCaret(sectionId, line.id, e.currentTarget.selectionStart ?? 0)}
