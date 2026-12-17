@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
 import { Mic, Pencil, Piano } from "lucide-react";
 import { JamCanvas } from "@/components/chord/JamCanvas";
@@ -34,51 +34,55 @@ function TaglineChip({ label, style }: { label: string; style: CSSProperties }) 
 const BG_CHIP_COUNT = 16;
 const BG_BLURS_PX = [4, 8, 12];
 const BG_OPACITIES = [0.2, 0.4, 0.6];
-const BG_CHORDS = ["C", "Am", "F", "G", "Dm7", "Em", "Cmaj7", "G7", "Bb", "A7", "Fm", "D"];
+const BG_WIDTH_PX = [8, 64];
+const BG_FADE_S = 2;
 const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
+const randomSpot = () => ({ top: Math.random() * 100, left: Math.random() * 100 });
+
+function BackgroundChip() {
+  const [spot, setSpot] = useState(randomSpot);
+  const [chip] = useState(() => {
+    const width = BG_WIDTH_PX[0] + Math.random() * (BG_WIDTH_PX[1] - BG_WIDTH_PX[0]);
+    return {
+      width,
+      blur: pick(BG_BLURS_PX),
+      peak: pick(BG_OPACITIES),
+      delay: -Math.random() * BG_FADE_S * 2,
+      style: pick(ALL_CHIP_STYLES),
+    };
+  });
+  return (
+    <span
+      className="noise-texture-chip animate-chip-cycle rounded-md"
+      // Each cycle ends at opacity 0, so the move to a new spot is never seen.
+      onAnimationIteration={() => setSpot(randomSpot())}
+      style={{
+        position: "absolute",
+        top: `${spot.top}%`,
+        left: `${spot.left}%`,
+        width: chip.width,
+        height: Math.max(6, chip.width * 0.5),
+        transform: "translate(-50%, -50%)",
+        filter: `saturate(3) blur(${chip.blur}px)`,
+        animationDuration: `${BG_FADE_S * 2}s`,
+        animationDelay: `${chip.delay}s`,
+        ["--chip-peak" as string]: chip.peak,
+        ...chip.style,
+      }}
+    />
+  );
+}
 
 function PulsingChipBackground() {
   const { theme } = useTheme();
-  const chips = useMemo(
-    () =>
-      Array.from({ length: BG_CHIP_COUNT }, (_, i) => ({
-        id: i,
-        label: pick(BG_CHORDS),
-        top: Math.random() * 100,
-        left: Math.random() * 100,
-        blur: pick(BG_BLURS_PX),
-        opacity: pick(BG_OPACITIES),
-        duration: 2.5 + Math.random() * 2.5,
-        delay: -Math.random() * 5,
-        style: pick(ALL_CHIP_STYLES),
-      })),
-    [],
-  );
   return (
     <div
       aria-hidden
       className="pointer-events-none fixed inset-0 overflow-hidden"
       style={{ mixBlendMode: theme === "dark" ? "soft-light" : "multiply" }}
     >
-      {chips.map((c) => (
-        <span
-          key={c.id}
-          className="noise-texture-chip animate-chip-pulse inline-flex items-center rounded-md font-mono-chord text-[22px] font-semibold"
-          style={{
-            position: "absolute",
-            top: `${c.top}%`,
-            left: `${c.left}%`,
-            padding: "0.2em 0.5em",
-            transform: "translate(-50%, -50%)",
-            opacity: c.opacity,
-            filter: `saturate(3) blur(${c.blur}px)`,
-            animationDuration: `${c.duration}s`,
-            animationDelay: `${c.delay}s`,
-            ...c.style,
-          }}
-        >
-          {c.label}
-        </span>
+      {Array.from({ length: BG_CHIP_COUNT }, (_, i) => (
+        <BackgroundChip key={i} />
       ))}
     </div>
   );

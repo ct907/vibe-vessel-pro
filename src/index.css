@@ -722,16 +722,17 @@
   animation: rec-pulse 1.2s ease infinite;
 }
 
-/* Landing background chips — a slow swell, offset per chip. */
-@keyframes chip-pulse {
-  0%, 100% { scale: 1; }
-  50%      { scale: 1.25; }
+/* Landing background chips — fade in, fade out; the page moves them while they are invisible. */
+@keyframes chip-cycle {
+  0%, 100% { opacity: 0; }
+  50%      { opacity: var(--chip-peak); }
 }
-.animate-chip-pulse {
-  animation: chip-pulse 3s ease-in-out infinite;
+.animate-chip-cycle {
+  opacity: 0;
+  animation: chip-cycle 4s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .animate-chip-pulse { animation: none; }
+  .animate-chip-cycle { animation: none; opacity: var(--chip-peak); }
 }
 
 /* LCD cursor blink — Jam mode's insertion point. */
