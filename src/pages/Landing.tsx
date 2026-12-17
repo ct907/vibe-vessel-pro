@@ -137,7 +137,7 @@ export default function Landing() {
     reveal("/app");
   };
 
-  const cta = "btn-sculpt-cta flex h-[88px] w-full flex-col items-center justify-center gap-2 rounded-xl type-body font-bold";
+  const cta = "btn-sculpt-cocoa flex h-[88px] w-full flex-col items-center justify-center gap-2 rounded-xl type-body font-bold";
   return (
     <div
       className="fixed inset-0 z-50 bg-paper text-foreground overflow-y-auto transition-opacity ease-in-out"
