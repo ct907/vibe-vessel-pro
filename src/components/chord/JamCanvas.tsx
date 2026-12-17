@@ -3,7 +3,7 @@ import type { ReactNode, RefObject } from "react";
 import { createPortal } from "react-dom";
 import { nanoid } from "nanoid";
 import { toast } from "sonner";
-import { Delete, Play, Square, Trash2, Volume2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Delete, Play, Square, Trash2, Volume2 } from "lucide-react";
 import { ChordSymbol, MODE_LABEL, chordToMidi, midiToNoteName, nashvilleLadder, rootToPc, transposeChord } from "@/lib/music/chords";
 import type { Mode } from "@/lib/music/chords";
 import { effectiveKeyAt } from "@/lib/music/keyChange";
@@ -415,6 +415,10 @@ export function JamCanvas({ sectionId, targetLabel, onCommit, onClose, headerRef
               {items.map((s, i) => {
                 const active = i === cursor;
                 if (isKeyChange(s)) {
+                  const prev = KEY_ROOTS.indexOf(keyAt(i) as (typeof KEY_ROOTS)[number]);
+                  const next = KEY_ROOTS.indexOf(s.root as (typeof KEY_ROOTS)[number]);
+                  const up = (next - prev + 12) % 12;
+                  const Arrow = prev < 0 || next < 0 || up === 0 ? null : up <= 6 ? ArrowUp : ArrowDown;
                   return (
                     <button
                       key={s.id}
@@ -427,7 +431,10 @@ export function JamCanvas({ sectionId, targetLabel, onCommit, onClose, headerRef
                       className={cn("shrink-0 px-2.5 py-1 text-left", active && "lcd-invert")}
                       style={{ border: "4px double var(--lcd-ink)" }}
                     >
-                      <span className="block text-[11px] uppercase leading-tight">Key</span>
+                      <span className="flex items-center gap-0.5 text-[11px] uppercase leading-tight">
+                        Key
+                        {Arrow && <Arrow aria-hidden className="h-3 w-3" strokeWidth={3} />}
+                      </span>
                       <span className="block text-xl leading-tight">{s.root}</span>
                     </button>
                   );
@@ -573,7 +580,8 @@ export function JamCanvas({ sectionId, targetLabel, onCommit, onClose, headerRef
           <Key glyph="0" label={typeLabel} caption="type" ariaLabel={`0, chord type ${typeLabel}`} lit={!!(current ? current.type : prefix.type)} special onPress={() => pressModifier("type")} />
           <Key
             glyph="#"
-            label={chordCount ? `Add ${chordCount}` : "Add"}
+            label="Add To Song"
+            tone="tone-add"
             ariaLabel={`Add ${chordCount} chords${sectionId ? " to the row" : " to a new song"}`}
             disabled={chordCount === 0}
             special
@@ -618,6 +626,8 @@ interface KeyProps {
   disabled?: boolean;
   /** 8 / 9 / 0 / * / # — the function keys, shaded apart from the number keys. */
   special?: boolean;
+  /** A `.tone-*` class: renders the key as a coloured tone key with a white label. */
+  tone?: string;
   onPress: () => void;
 }
 
@@ -639,7 +649,7 @@ function FnKey({ tone, icon, label, ariaLabel, disabled, onPress }: {
   );
 }
 
-function Key({ glyph, label, caption, ariaLabel, lit, disabled, special, onPress }: KeyProps) {
+function Key({ glyph, label, caption, ariaLabel, lit, disabled, special, tone, onPress }: KeyProps) {
   return (
     <button
       type="button"
@@ -648,22 +658,22 @@ function Key({ glyph, label, caption, ariaLabel, lit, disabled, special, onPress
       onMouseDown={(e) => e.preventDefault()}
       onClick={onPress}
       className={cn(
-        "btn-sculpt-cream",
+        tone ? ["btn-sculpt-tone", tone] : "btn-sculpt-cream",
         "flex h-[clamp(56px,9dvh,76px)] items-center justify-between gap-2 rounded-xl px-3 select-none disabled:opacity-40",
       )}
       style={{
-        ...(special ? { background: "color-mix(in oklch, var(--paper-shade) 80%, var(--cocoa) 20%)" } : null),
+        ...(special && !tone ? { background: "color-mix(in oklch, var(--paper-shade) 80%, var(--cocoa) 20%)" } : null),
         ...(lit ? LIT_STYLE : null),
       }}
     >
       <span
         className="font-mono-chord text-2xl font-bold leading-none"
-        style={{ color: special ? "var(--ink)" : "var(--primary-strong)" }}
+        style={tone ? undefined : { color: special ? "var(--ink)" : "var(--primary-strong)" }}
       >
         {glyph}
       </span>
       <span className="flex min-w-0 flex-col items-end">
-        <span className="truncate font-mono-chord text-base font-semibold leading-tight" style={{ color: "var(--ink)" }}>
+        <span className={cn("font-mono-chord text-base font-semibold leading-tight", tone ? "text-right" : "truncate")} style={tone ? undefined : { color: "var(--ink)" }}>
           {label}
         </span>
         {caption && (
