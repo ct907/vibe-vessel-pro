@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
 import { Mic, Pencil, Piano } from "lucide-react";
 import { JamCanvas } from "@/components/chord/JamCanvas";
@@ -10,8 +10,79 @@ import { useRecordingsStore } from "@/store/recordings";
 import { useOnboardingStore } from "@/store/onboarding";
 import { useUIStore } from "@/store/ui";
 import { commitCurrentSongToRecents } from "@/lib/recent-projects";
+import { ALL_CHIP_STYLES } from "@/lib/music/chordColor";
+import { useTheme } from "@/hooks/use-theme";
 
 const REVEAL_MS = 2000;
+
+const LYRICS_STYLE: CSSProperties = { background: "var(--section-tint-purple)" };
+const CHORDS_STYLE: CSSProperties = { background: "var(--section-tint-amber)" };
+const RECORD_STYLE: CSSProperties = { background: "var(--section-tint-rose)" };
+const ARRANGE_STYLE: CSSProperties = { background: "var(--section-tint-green)" };
+
+function TaglineChip({ label, style }: { label: string; style: CSSProperties }) {
+  return (
+    <span
+      className="noise-texture-chip inline-flex items-center rounded-md px-1.5 py-0.5 type-label font-semibold"
+      style={{ ...style, color: "var(--ink)" }}
+    >
+      {label}
+    </span>
+  );
+}
+
+const BG_CHIP_COUNT = 16;
+const BG_BLURS_PX = [4, 8, 12];
+const BG_OPACITIES = [0.2, 0.4, 0.6];
+const BG_CHORDS = ["C", "Am", "F", "G", "Dm7", "Em", "Cmaj7", "G7", "Bb", "A7", "Fm", "D"];
+const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
+
+function PulsingChipBackground() {
+  const { theme } = useTheme();
+  const chips = useMemo(
+    () =>
+      Array.from({ length: BG_CHIP_COUNT }, (_, i) => ({
+        id: i,
+        label: pick(BG_CHORDS),
+        top: Math.random() * 100,
+        left: Math.random() * 100,
+        blur: pick(BG_BLURS_PX),
+        opacity: pick(BG_OPACITIES),
+        duration: 2.5 + Math.random() * 2.5,
+        delay: -Math.random() * 5,
+        style: pick(ALL_CHIP_STYLES),
+      })),
+    [],
+  );
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none fixed inset-0 overflow-hidden"
+      style={{ mixBlendMode: theme === "dark" ? "soft-light" : "multiply" }}
+    >
+      {chips.map((c) => (
+        <span
+          key={c.id}
+          className="noise-texture-chip animate-chip-pulse inline-flex items-center rounded-md font-mono-chord text-[22px] font-semibold"
+          style={{
+            position: "absolute",
+            top: `${c.top}%`,
+            left: `${c.left}%`,
+            padding: "0.2em 0.5em",
+            transform: "translate(-50%, -50%)",
+            opacity: c.opacity,
+            filter: `saturate(3) blur(${c.blur}px)`,
+            animationDuration: `${c.duration}s`,
+            animationDelay: `${c.delay}s`,
+            ...c.style,
+          }}
+        >
+          {c.label}
+        </span>
+      ))}
+    </div>
+  );
+}
 
 export default function Landing() {
   const navigate = useNavigate();
@@ -68,17 +139,33 @@ export default function Landing() {
       className="fixed inset-0 z-50 bg-paper text-foreground overflow-y-auto transition-opacity ease-in-out"
       style={{ opacity: leaving ? 0 : 1, transitionDuration: `${REVEAL_MS}ms`, pointerEvents: leaving ? "none" : undefined }}
     >
-      <main className="mx-auto flex min-h-full w-full max-w-md flex-col px-6 pt-8 pb-10">
-        <h1 role="img" aria-label="felt." className="flex shrink-0 items-center self-start font-normal">
-          <span aria-hidden className="logomark-ink" style={{ fontFamily: '"Noto Music"', fontSize: 64, lineHeight: "54px", marginTop: 5 }}>
+      <PulsingChipBackground />
+      <main className="relative mx-auto flex min-h-full w-full max-w-[1600px] flex-col px-3 pt-2 pb-10 sm:px-5">
+        <h1 role="img" aria-label="felt." className="flex shrink-0 items-center self-start font-normal" style={{ marginLeft: 8 }}>
+          <span aria-hidden className="logomark-ink" style={{ fontFamily: '"Noto Music"', fontSize: 48, fontWeight: 400, lineHeight: "40px", marginTop: 4 }}>
             𝆑
           </span>
-          <span aria-hidden className="logomark-ink" style={{ fontFamily: '"Noto Music"', fontSize: 40, fontStyle: "italic", lineHeight: "54px", marginLeft: -10 }}>
+          <span aria-hidden className="logomark-ink" style={{ fontFamily: '"Noto Music"', fontSize: 32, fontStyle: "italic", fontWeight: 400, lineHeight: "40px", marginLeft: -8 }}>
             elt.
           </span>
         </h1>
 
-        <div className="flex flex-1 items-center justify-center">
+        <div className="flex flex-1 flex-col items-center justify-center gap-8">
+          <p className="type-label text-foreground/80 flex flex-wrap items-center justify-center gap-x-1 gap-y-2 text-center">
+            <span>Write</span>
+            <TaglineChip label="Lyrics" style={LYRICS_STYLE} />
+            <span>and</span>
+            <span className="inline-flex items-center whitespace-nowrap">
+              <TaglineChip label="Chords" style={CHORDS_STYLE} />
+              <span className="ml-0.5">.</span>
+            </span>
+            <TaglineChip label="Record" style={RECORD_STYLE} />
+            <span>and</span>
+            <span className="inline-flex items-center whitespace-nowrap">
+              <TaglineChip label="Arrange" style={ARRANGE_STYLE} />
+              <span className="ml-0.5">.</span>
+            </span>
+          </p>
           <div className="grid w-full max-w-[320px] grid-cols-3 gap-3">
             <button type="button" className={cta} onClick={() => startCapture("lyrics")}>
               <Pencil className="h-6 w-6" strokeWidth={1.75} />
