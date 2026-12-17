@@ -79,7 +79,7 @@ cards. The user picks which layer is maximized; the other two get partial contro
 - 🟡 **E2 View switcher: Lyrics · Chords · Record** replaces "Write and Record /
   Arrange". Step 1 done: the header has the three-way switch on the existing screens
   (Lyrics = Write; Chords = Arrange chord editor; Record = Arrange timeline, one at a
-  time). Still open: landing "Write"/"Record" entry points, partial layers per view
+  time). Landing is now a blank paper page with the logo top-left and three CTAs (Write · Jam · Record); a CTA fades the page out over 2 s, revealing the editor in that view (Jam opens the jam canvas first, then lands in Chords view). Still open: partial layers per view
   (E3 to E5), Sort mode and Arrange banner removal.
 - ✅ **E3 Lyrics view** = today's Write. Notes stay a child of the section and are
   **only visible in this view**. The per-section Chords toggle goes away (chord row
