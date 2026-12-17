@@ -722,6 +722,18 @@
   animation: rec-pulse 1.2s ease infinite;
 }
 
+/* Landing background chips — a slow swell, offset per chip. */
+@keyframes chip-pulse {
+  0%, 100% { scale: 1; }
+  50%      { scale: 1.25; }
+}
+.animate-chip-pulse {
+  animation: chip-pulse 3s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-chip-pulse { animation: none; }
+}
+
 /* LCD cursor blink — Jam mode's insertion point. */
 @keyframes lcd-blink {
   0%, 49% { opacity: 1; }
