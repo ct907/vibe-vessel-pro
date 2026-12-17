@@ -155,6 +155,10 @@ export default function Landing() {
         </h1>
 
         <div className="flex flex-1 flex-col items-center justify-center gap-8">
+          <div className="flex flex-col items-center gap-3 text-center">
+            <h2 className="font-display text-4xl font-bold leading-tight sm:text-5xl">
+              The Singer Songwriter's Notebook
+            </h2>
           <p className="type-label text-foreground/80 flex flex-wrap items-center justify-center gap-x-1 gap-y-2 text-center">
             <span>Write</span>
             <TaglineChip label="Lyrics" style={LYRICS_STYLE} />
@@ -170,6 +174,7 @@ export default function Landing() {
               <span className="ml-0.5">.</span>
             </span>
           </p>
+          </div>
           <div className="grid w-full max-w-[320px] grid-cols-3 gap-3">
             <button type="button" className={cta} onClick={() => startCapture("lyrics")}>
               <Pencil className="h-6 w-6" strokeWidth={1.75} />
